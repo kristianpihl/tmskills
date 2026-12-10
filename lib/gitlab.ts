@@ -33,19 +33,19 @@ function getConfiguration() {
   return { url, projectId, token };
 }
 
-export async function getProject(): Promise<GitLabProject> {
-  const { url, projectId, token } = getConfiguration();
+async function requestGitLab(
+  endpoint: string,
+  configuration = getConfiguration()
+): Promise<Response> {
+  const { url, token } = configuration;
   let response: Response;
 
   try {
-    response = await fetch(
-      `${url}/api/v4/projects/${encodeURIComponent(projectId)}`,
-      {
-        headers: { "PRIVATE-TOKEN": token },
-        cache: "no-store",
-        signal: AbortSignal.timeout(10_000),
-      }
-    );
+    response = await fetch(`${url}/api/v4${endpoint}`, {
+      headers: { "PRIVATE-TOKEN": token },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
   } catch {
     throw new Error("Fikk ikke kontakt med GitLab. Prøv igjen om litt.");
   }
@@ -55,12 +55,25 @@ export async function getProject(): Promise<GitLabProject> {
   }
 
   if (response.status === 404) {
-    throw new Error("Fant ikke GitLab-prosjektet. Be portalansvarlig kontrollere prosjekt-ID-en.");
+    throw new Error("Fant ikke den forespurte ressursen i GitLab.");
   }
 
   if (!response.ok) {
-    throw new Error("GitLab kunne ikke hente prosjektstatus akkurat nå. Prøv igjen senere.");
+    throw new Error("GitLab kunne ikke hente data akkurat nå. Prøv igjen senere.");
   }
+
+  return response;
+}
+
+export async function gitlabProjectApiFetch(endpoint: string): Promise<Response> {
+  const configuration = getConfiguration();
+  const projectPath = `/projects/${encodeURIComponent(configuration.projectId)}`;
+
+  return requestGitLab(`${projectPath}${endpoint}`, configuration);
+}
+
+export async function getProject(): Promise<GitLabProject> {
+  const response = await gitlabProjectApiFetch("");
 
   try {
     return (await response.json()) as GitLabProject;

@@ -14,6 +14,7 @@ export default async function Home() {
           <span className="brand-name">Skills Portal</span>
         </Link>
         <nav aria-label="Hovedmeny">
+          <Link className="header-link" href="/skills">Skills</Link>
           <Link className="header-link" href="/status">Prosjektstatus</Link>
           <span className="session-user">{user.name} <span>/ {user.role}</span></span>
           <form action={logout}>

@@ -481,6 +481,110 @@ a {
   margin: 7px 0 0;
 }
 
+.skills-page .page-heading {
+  margin-bottom: 42px;
+}
+
+.skill-sections {
+  display: grid;
+  gap: 42px;
+}
+
+.skills-section {
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+}
+
+.skills-section-heading {
+  align-items: end;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.skills-section-heading .eyebrow {
+  margin-bottom: 9px;
+}
+
+.skills-section-heading h2 {
+  font-size: 24px;
+  font-weight: 620;
+  margin: 0;
+}
+
+.skills-count {
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--ink-muted);
+  display: inline-flex;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+  height: 30px;
+  justify-content: center;
+  min-width: 36px;
+  padding: 0 8px;
+}
+
+.skill-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.skill-item {
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 26px;
+  grid-template-columns: minmax(200px, 1fr) minmax(0, 1.5fr);
+  padding: 22px 0;
+}
+
+.skill-item-main h3 {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 0 0 8px;
+}
+
+.skill-item-main p {
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+  max-width: 520px;
+}
+
+.skill-metadata {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.skill-metadata dt {
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.4;
+  margin-bottom: 7px;
+}
+
+.skill-metadata dd {
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.45;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.skills-empty {
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px dashed var(--line);
+  color: var(--ink-muted);
+  font-size: 13px;
+  margin: 18px 0 0;
+  padding: 20px;
+}
+
 .login-page {
   margin: 0 auto;
   max-width: 1280px;
@@ -713,5 +817,23 @@ a {
 
   .login-content h1 {
     font-size: 36px;
+  }
+}
+
+@media (max-width: 800px) {
+  .skill-item {
+    gap: 18px;
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .skill-metadata {
+    gap: 14px 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .skills-section-heading h2 {
+    font-size: 20px;
   }
 }
