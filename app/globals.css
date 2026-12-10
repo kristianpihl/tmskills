@@ -49,6 +49,13 @@ a {
   justify-content: space-between;
 }
 
+.site-header nav,
+.status-session {
+  align-items: center;
+  display: flex;
+  gap: 22px;
+}
+
 .brand {
   align-items: center;
   display: inline-flex;
@@ -80,6 +87,35 @@ a {
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
+}
+
+.session-user {
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.session-user span {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.logout-button {
+  background: transparent;
+  border: 0;
+  color: var(--ink-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 0;
+}
+
+.logout-button:hover {
+  color: var(--accent-dark);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .header-link:hover,
@@ -321,6 +357,12 @@ a {
   margin: 48px 0 34px;
 }
 
+.status-topbar {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
 .page-heading .eyebrow {
   margin-bottom: 12px;
 }
@@ -439,9 +481,104 @@ a {
   margin: 7px 0 0;
 }
 
+.login-page {
+  margin: 0 auto;
+  max-width: 1280px;
+  min-height: 100vh;
+  padding: 0 64px;
+}
+
+.login-header {
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  height: 84px;
+}
+
+.login-content {
+  margin: 12vh auto 0;
+  max-width: 460px;
+  padding-bottom: 80px;
+}
+
+.login-content .eyebrow {
+  margin-bottom: 18px;
+}
+
+.login-content h1 {
+  font-size: 42px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+
+.login-intro {
+  color: var(--ink-muted);
+  font-size: 15px;
+  line-height: 1.65;
+  margin: 12px 0 32px;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.login-form label {
+  font-size: 12px;
+  font-weight: 650;
+  margin-bottom: 8px;
+}
+
+.login-form select {
+  appearance: none;
+  background-color: #fff;
+  background-image: linear-gradient(45deg, transparent 50%, #496252 50%), linear-gradient(135deg, #496252 50%, transparent 50%);
+  background-position: calc(100% - 17px) 20px, calc(100% - 12px) 20px;
+  background-repeat: no-repeat;
+  background-size: 5px 5px, 5px 5px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--foreground);
+  font: inherit;
+  min-height: 50px;
+  padding: 0 36px 0 14px;
+  width: 100%;
+}
+
+.login-form select:focus-visible,
+.login-submit:focus-visible,
+.logout-button:focus-visible {
+  outline: 2px solid #6b8b4e;
+  outline-offset: 3px;
+}
+
+.login-submit {
+  border: 0;
+  cursor: pointer;
+  justify-content: space-between;
+  margin-top: 16px;
+  width: 100%;
+}
+
+.login-note {
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: 12px;
+  margin-top: 26px;
+  padding-top: 18px;
+}
+
+.login-error {
+  color: var(--warning-ink);
+  font-size: 13px;
+  margin: 12px 0 0;
+}
+
 @media (max-width: 800px) {
   .home-page,
-  .page-wrap {
+  .page-wrap,
+  .login-page {
     padding-left: 28px;
     padding-right: 28px;
   }
@@ -477,13 +614,22 @@ a {
 
 @media (max-width: 600px) {
   .home-page,
-  .page-wrap {
+  .page-wrap,
+  .login-page {
     padding-left: 20px;
     padding-right: 20px;
   }
 
   .site-header {
     height: 72px;
+  }
+
+  .site-header nav {
+    gap: 12px;
+  }
+
+  .site-header .session-user {
+    display: none;
   }
 
   .home-hero {
@@ -524,6 +670,16 @@ a {
     padding-top: 24px;
   }
 
+  .status-topbar {
+    align-items: start;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .status-session {
+    gap: 16px;
+  }
+
   .page-heading {
     margin: 40px 0 26px;
   }
@@ -545,5 +701,17 @@ a {
   .project-stats {
     gap: 20px 14px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .login-header {
+    height: 72px;
+  }
+
+  .login-content {
+    margin-top: 9vh;
+  }
+
+  .login-content h1 {
+    font-size: 36px;
   }
 }

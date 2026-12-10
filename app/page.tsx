@@ -1,6 +1,11 @@
 import Link from "next/link";
+import { logout, requireUser } from "@/lib/auth";
 
-export default function Home() {
+export const instant = false;
+
+export default async function Home() {
+  const user = await requireUser();
+
   return (
     <main className="home-page">
       <header className="site-header">
@@ -10,6 +15,10 @@ export default function Home() {
         </Link>
         <nav aria-label="Hovedmeny">
           <Link className="header-link" href="/status">Prosjektstatus</Link>
+          <span className="session-user">{user.name} <span>/ {user.role}</span></span>
+          <form action={logout}>
+            <button className="logout-button" type="submit">Logg ut</button>
+          </form>
         </nav>
       </header>
 

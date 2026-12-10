@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getProject } from "@/lib/gitlab";
+import { logout, requireUser } from "@/lib/auth";
 
 export const instant = false;
 
@@ -14,6 +15,7 @@ function formatLastActivity(value: string) {
 }
 
 export default async function StatusPage() {
+  const user = await requireUser();
   let project;
   let errorMessage: string | null = null;
 
@@ -29,9 +31,17 @@ export default async function StatusPage() {
   return (
     <main className="page-wrap">
       <header className="page-heading">
-        <Link className="back-link" href="/">
-          <span aria-hidden="true">←</span> Til forsiden
-        </Link>
+        <div className="status-topbar">
+          <Link className="back-link" href="/">
+            <span aria-hidden="true">←</span> Til forsiden
+          </Link>
+          <div className="status-session">
+            <span className="session-user">{user.name} <span>/ {user.role}</span></span>
+            <form action={logout}>
+              <button className="logout-button" type="submit">Logg ut</button>
+            </form>
+          </div>
+        </div>
         <p className="eyebrow">TM SKILLS / PROSJEKT</p>
         <h1>Prosjektstatus</h1>
         <p className="page-intro">Oppdatert informasjon direkte fra GitLab.</p>
