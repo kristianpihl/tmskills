@@ -1,6 +1,7 @@
-import { Suspense } from "react";
 import Link from "next/link";
 import { getProject } from "@/lib/gitlab";
+
+export const instant = false;
 
 function formatLastActivity(value: string) {
   const date = new Date(value);
@@ -12,7 +13,7 @@ function formatLastActivity(value: string) {
   }).format(date);
 }
 
-async function ProjectStatus() {
+export default async function StatusPage() {
   let project;
   let errorMessage: string | null = null;
 
@@ -25,7 +26,17 @@ async function ProjectStatus() {
         : "Noe gikk galt da prosjektstatusen skulle hentes.";
   }
 
-  return errorMessage ? (
+  return (
+    <main className="page-wrap">
+      <header className="page-heading">
+        <Link className="back-link" href="/">
+          <span aria-hidden="true">←</span> Til forsiden
+        </Link>
+        <p className="eyebrow">TM SKILLS / PROSJEKT</p>
+        <h1>Prosjektstatus</h1>
+        <p className="page-intro">Oppdatert informasjon direkte fra GitLab.</p>
+      </header>
+      {errorMessage ? (
         <section className="notice notice-error" role="alert">
           <span className="notice-mark" aria-hidden="true">!</span>
           <div>
@@ -58,7 +69,13 @@ async function ProjectStatus() {
           <dl className="project-stats">
             <div>
               <dt>Synlighet</dt>
-              <dd>{project.visibility === "private" ? "Privat" : project.visibility === "internal" ? "Intern" : "Offentlig"}</dd>
+              <dd>
+                {project.visibility === "private"
+                  ? "Privat"
+                  : project.visibility === "internal"
+                    ? "Intern"
+                    : "Offentlig"}
+              </dd>
             </div>
             <div>
               <dt>Standardgren</dt>
@@ -74,29 +91,15 @@ async function ProjectStatus() {
             </div>
           </dl>
         </section>
-      ) : null;
-}
-
-export default function StatusPage() {
-  return (
-    <main className="page-wrap">
-      <header className="page-heading">
-        <Link className="back-link" href="/">
-          <span aria-hidden="true">←</span> Til forsiden
-        </Link>
-        <p className="eyebrow">TM SKILLS / PROSJEKT</p>
-        <h1>Prosjektstatus</h1>
-        <p className="page-intro">Oppdatert informasjon direkte fra GitLab.</p>
-      </header>
-      <Suspense
-        fallback={
-          <section className="notice" role="status">
-            <p>Henter prosjektstatus fra GitLab …</p>
-          </section>
-        }
-      >
-        <ProjectStatus />
-      </Suspense>
+      ) : (
+        <section className="notice notice-error" role="alert">
+          <span className="notice-mark" aria-hidden="true">!</span>
+          <div>
+            <h2>Kunne ikke hente prosjektstatus</h2>
+            <p>Noe gikk galt da prosjektstatusen skulle hentes.</p>
+          </div>
+        </section>
+      )}
     </main>
   );
 }
