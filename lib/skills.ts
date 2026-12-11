@@ -1,7 +1,8 @@
 import "server-only";
 
 import { isScalar, parseDocument, type Document } from "yaml";
-import { getProject, gitlabProjectApiFetch, gitlabProjectApiPost } from "@/lib/gitlab";
+import { getProject, gitlabProjectApiFetch } from "@/lib/gitlab";
+import { TESTS_FILE, parseTests, serializeTests, validateTests, type TestCase } from "@/lib/skill-tests";
 import type { Skill, SkillForEdit, SkillUpdate } from "@/types/skill";
 import { DESCRIPTION_MAX, SKILL_NAME_MAX, SKILL_NAME_PATTERN } from "@/lib/skill-template";
 
@@ -38,7 +39,7 @@ function validatePathSegment(value: string, label: string): string {
   return value;
 }
 
-async function getDefaultBranch(): Promise<string> {
+export async function getDefaultBranch(): Promise<string> {
   const project = await getProject();
 
   if (!project.default_branch) {
@@ -329,10 +330,58 @@ export async function getSkillForEdit(
   const name = validatePathSegment(skillName, "Ferdighetsnavnet");
   const ref = await getDefaultBranch();
   const path = `skills/${departmentName}/${name}/SKILL.md`;
-  const { markdown, lastCommitId } = await readSkillFile(path, ref);
+  const [{ markdown, lastCommitId }, tests] = await Promise.all([
+    readSkillFile(path, ref),
+    readTests(skillFolderOf(path), ref),
+  ]);
 
-  return { skill: parseSkill(markdown, path), lastCommitId };
+  return { skill: parseSkill(markdown, path), lastCommitId, tests };
 }
+
+/** Leser en fil fra repoet. Gir null hvis filen ikke finnes. */
+export async function readRepositoryFile(path: string, ref: string): Promise<string | null> {
+  try {
+    const response = await gitlabProjectApiFetch(
+      `/repository/files/${encodeURIComponent(path)}/raw?ref=${encodeURIComponent(ref)}`
+    );
+    return await response.text();
+  } catch (error) {
+    if (error instanceof Error && error.message === "Fant ikke den forespurte ressursen i GitLab.") {
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function readTests(folder: string, ref: string): Promise<TestCase[]> {
+  const json = await readRepositoryFile(`${folder}/${TESTS_FILE}`, ref);
+  return json ? parseTests(json) : [];
+}
+
+export async function getSkillTests(department: string, skillName: string): Promise<TestCase[]> {
+  const departmentName = validatePathSegment(department, "Avdelingen");
+  const name = validatePathSegment(skillName, "Ferdighetsnavnet");
+  const ref = await getDefaultBranch();
+  return readTests(`skills/${departmentName}/${name}`, ref);
+}
+
+export type FileAction = {
+  action: "create" | "update" | "delete";
+  file_path: string;
+  content?: string;
+  last_commit_id?: string;
+};
+
+export type ChangeKind = "opprett" | "endre" | "slett";
+
+/** En endring som er klar til å sendes til godkjenning som merge request. */
+export type PreparedChange = {
+  kind: ChangeKind;
+  department: string;
+  skill: string;
+  actions: FileAction[];
+};
+
 
 function setFrontmatterValue(document: Document, key: string, value: string) {
   if (!value) {
@@ -349,22 +398,34 @@ function setFrontmatterValue(document: Document, key: string, value: string) {
   }
 }
 
-function gitlabMessage(data: unknown): string {
-  if (typeof data === "string") return data;
-  if (typeof data === "object" && data !== null) {
-    const record = data as Record<string, unknown>;
-    const message = record.message ?? record.error_description ?? record.error;
-    if (typeof message === "string") return message;
+async function readTestsFileState(
+  folder: string,
+  ref: string
+): Promise<{ json: string | null; lastCommitId: string | null }> {
+  const path = `${folder}/${TESTS_FILE}`;
+  try {
+    const response = await gitlabProjectApiFetch(
+      `/repository/files/${encodeURIComponent(path)}?ref=${encodeURIComponent(ref)}`
+    );
+    const data = (await response.json()) as Record<string, unknown>;
+    return {
+      json: typeof data.content === "string" ? Buffer.from(data.content, "base64").toString("utf8") : null,
+      lastCommitId: typeof data.last_commit_id === "string" ? data.last_commit_id : null,
+    };
+  } catch (error) {
+    if (error instanceof Error && error.message === "Fant ikke den forespurte ressursen i GitLab.") {
+      return { json: null, lastCommitId: null };
+    }
+    throw error;
   }
-  return "";
 }
 
-export async function updateSkill(
+/** Lager endringen for en redigert skill. Gir null hvis ingenting er endret. */
+export async function prepareSkillUpdate(
   department: string,
   skillName: string,
-  update: SkillUpdate,
-  user: { name: string; role: string }
-): Promise<{ changed: boolean }> {
+  update: SkillUpdate
+): Promise<PreparedChange | null> {
   const departmentName = validatePathSegment(department, "Avdelingen");
   const name = validatePathSegment(skillName, "Ferdighetsnavnet");
 
@@ -372,23 +433,30 @@ export async function updateSkill(
   const content = update.content.replace(/\r\n/g, "\n").trim();
 
   if (!description) throw new Error("Beskrivelsen kan ikke være tom.");
-  if (description.length > 1024) {
-    throw new Error("Beskrivelsen kan være maks 1024 tegn.");
+  if (description.length > DESCRIPTION_MAX) {
+    throw new Error(`Beskrivelsen kan være maks ${DESCRIPTION_MAX} tegn.`);
   }
   if (!content) throw new Error("Instruksjonene kan ikke være tomme.");
+  const testError = validateTests(update.tests);
+  if (testError) throw new Error(testError);
   if (!update.lastCommitId) {
     throw new Error("Mangler versjonsinformasjon. Åpne redigeringen på nytt.");
   }
 
   const ref = await getDefaultBranch();
-  const path = `skills/${departmentName}/${name}/SKILL.md`;
-  const current = await readSkillFile(path, ref);
-  const currentMarkdown = current.markdown.replace(/\r\n/g, "\n");
+  const folder = `skills/${departmentName}/${name}`;
+  const path = `${folder}/SKILL.md`;
+  const [current, testsFile] = await Promise.all([readSkillFile(path, ref), readTestsFileState(folder, ref)]);
 
-  const frontmatterMatch = currentMarkdown.match(FRONTMATTER_PATTERN);
-  if (!frontmatterMatch) {
-    throw new Error(`Filen «${path}» mangler YAML-frontmatter.`);
+  if (current.lastCommitId !== update.lastCommitId) {
+    throw new Error(
+      "Noen andre har lagret en ny versjon av skillen mens du redigerte. Kopier teksten din, åpne redigeringen på nytt og legg inn endringene dine der."
+    );
   }
+
+  const currentMarkdown = current.markdown.replace(/\r\n/g, "\n");
+  const frontmatterMatch = currentMarkdown.match(FRONTMATTER_PATTERN);
+  if (!frontmatterMatch) throw new Error(`Filen «${path}» mangler YAML-frontmatter.`);
 
   const document = parseDocument(frontmatterMatch[1], { uniqueKeys: true });
   if (document.errors.length > 0) {
@@ -402,49 +470,27 @@ export async function updateSkill(
 
   const frontmatter = document.toString({ lineWidth: 0 }).trimEnd();
   const newMarkdown = `---\n${frontmatter}\n---\n\n${content}\n`;
+  const newTests = serializeTests(name, update.tests);
 
-  if (newMarkdown === currentMarkdown) {
-    return { changed: false };
+  const actions: FileAction[] = [];
+  if (newMarkdown !== currentMarkdown) {
+    actions.push({ action: "update", file_path: path, content: newMarkdown, last_commit_id: current.lastCommitId });
+  }
+  if (testsFile.json === null) {
+    actions.push({ action: "create", file_path: `${folder}/${TESTS_FILE}`, content: newTests });
+  } else if (testsFile.json.replace(/\r\n/g, "\n") !== newTests) {
+    actions.push({
+      action: "update",
+      file_path: `${folder}/${TESTS_FILE}`,
+      content: newTests,
+      ...(testsFile.lastCommitId ? { last_commit_id: testsFile.lastCommitId } : {}),
+    });
   }
 
-  const result = await gitlabProjectApiPost("/repository/commits", {
-    branch: ref,
-    commit_message: `Oppdatert skill: ${name} (${user.name}, ${user.role})`,
-    author_name: user.name,
-    actions: [
-      {
-        action: "update",
-        file_path: path,
-        content: newMarkdown,
-        last_commit_id: update.lastCommitId,
-      },
-    ],
-  });
-
-  if (result.status === 201) {
-    return { changed: true };
-  }
-
-  const message = gitlabMessage(result.data);
-
-  if (result.status === 400 && /changed since/i.test(message)) {
-    throw new Error(
-      "Noen andre har lagret en ny versjon av skillen mens du redigerte. Kopier teksten din, åpne redigeringen på nytt og legg inn endringene dine der."
-    );
-  }
-
-  if (result.status === 401 || result.status === 403) {
-    throw new Error(
-      "GitLab tillot ikke lagringen. Tokenet må ha rettighet til å lage commits (Commit: Create og Code: Push)."
-    );
-  }
-
-  throw new Error(
-    message
-      ? `GitLab kunne ikke lagre endringen: ${message}`
-      : "GitLab kunne ikke lagre endringen. Prøv igjen senere."
-  );
+  if (actions.length === 0) return null;
+  return { kind: "endre", department: departmentName, skill: name, actions };
 }
+
 /** Finnes det allerede en skill med dette navnet, i en hvilken som helst avdeling? */
 async function findExistingSkill(name: string, ref: string): Promise<string | null> {
   let entries: RepositoryTreeEntry[];
@@ -463,11 +509,11 @@ async function findExistingSkill(name: string, ref: string): Promise<string | nu
   return match ? match.path : null;
 }
 
-export async function createSkill(
+export async function prepareSkillCreate(
   department: string,
   markdown: string,
-  user: { name: string; role: string }
-): Promise<{ department: string; name: string }> {
+  tests: TestCase[]
+): Promise<PreparedChange> {
   const departmentName = department.trim();
   if (!SKILL_NAME_PATTERN.test(departmentName) || departmentName.length > SKILL_NAME_MAX) {
     throw new Error("Avdelingen kan bare inneholde små bokstaver, tall og bindestrek.");
@@ -496,6 +542,8 @@ export async function createSkill(
   if (!content.slice(frontmatterMatch[0].length).trim()) {
     throw new Error("Skillen mangler instruksjoner.");
   }
+  const testError = validateTests(tests);
+  if (testError) throw new Error(testError);
 
   const ref = await getDefaultBranch();
   const existing = await findExistingSkill(name, ref);
@@ -503,28 +551,16 @@ export async function createSkill(
     throw new Error(`Det finnes allerede en skill som heter «${name}» (${existing}). Velg et annet navn.`);
   }
 
-  const path = `skills/${departmentName}/${name}/SKILL.md`;
-  const result = await gitlabProjectApiPost("/repository/commits", {
-    branch: ref,
-    commit_message: `Ny skill: ${name} (${user.name}, ${user.role})`,
-    author_name: user.name,
-    actions: [{ action: "create", file_path: path, content }],
-  });
-
-  if (result.status === 201) return { department: departmentName, name };
-
-  const message = gitlabMessage(result.data);
-  if (result.status === 400 && /already exists/i.test(message)) {
-    throw new Error(`Det finnes allerede en skill på «${path}». Velg et annet navn.`);
-  }
-  if (result.status === 401 || result.status === 403) {
-    throw new Error(
-      "GitLab tillot ikke opprettelsen. Tokenet må ha rettighet til å lage commits (Commit: Create og Code: Push)."
-    );
-  }
-  throw new Error(
-    message ? `GitLab kunne ikke opprette skillen: ${message}` : "GitLab kunne ikke opprette skillen. Prøv igjen senere."
-  );
+  const folder = `skills/${departmentName}/${name}`;
+  return {
+    kind: "opprett",
+    department: departmentName,
+    skill: name,
+    actions: [
+      { action: "create", file_path: `${folder}/SKILL.md`, content },
+      { action: "create", file_path: `${folder}/${TESTS_FILE}`, content: serializeTests(name, tests) },
+    ],
+  };
 }
 
 export type SkillForDelete = {
@@ -557,12 +593,11 @@ export async function getSkillForDelete(department: string, skillName: string): 
   return { skill, files, lastCommitId: file.lastCommitId };
 }
 
-export async function deleteSkill(
+export async function prepareSkillDelete(
   department: string,
   skillName: string,
-  confirmation: { typedName: string; understood: boolean; lastCommitId: string },
-  user: { name: string; role: string }
-): Promise<void> {
+  confirmation: { typedName: string; understood: boolean; lastCommitId: string }
+): Promise<PreparedChange> {
   const departmentName = validatePathSegment(department, "Avdelingen");
   const name = validatePathSegment(skillName, "Ferdighetsnavnet");
 
@@ -590,29 +625,14 @@ export async function deleteSkill(
   const files = await listSkillFiles(skillFolderOf(path), ref);
   if (!files.includes(path)) throw new Error("Fant ikke skillen i Innersource.");
 
-  const result = await gitlabProjectApiPost("/repository/commits", {
-    branch: ref,
-    commit_message: `Slettet skill: ${name} (${user.name}, ${user.role})`,
-    author_name: user.name,
+  return {
+    kind: "slett",
+    department: departmentName,
+    skill: name,
     actions: files.map((filePath) =>
       filePath === path
         ? { action: "delete", file_path: filePath, last_commit_id: confirmation.lastCommitId }
         : { action: "delete", file_path: filePath }
     ),
-  });
-
-  if (result.status === 201) return;
-
-  const message = gitlabMessage(result.data);
-  if (result.status === 400 && /changed since/i.test(message)) {
-    throw new Error("Noen har endret skillen akkurat nå. Åpne slettesiden på nytt og se over endringen.");
-  }
-  if (result.status === 401 || result.status === 403) {
-    throw new Error(
-      "GitLab tillot ikke slettingen. Tokenet må ha rettighet til å lage commits (Commit: Create og Code: Push)."
-    );
-  }
-  throw new Error(
-    message ? `GitLab kunne ikke slette skillen: ${message}` : "GitLab kunne ikke slette skillen. Prøv igjen senere."
-  );
+  };
 }

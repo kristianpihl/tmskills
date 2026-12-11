@@ -46,7 +46,7 @@ export default function DeleteForm({
         <section className="notice notice-error" role="alert">
           <span className="notice-mark" aria-hidden="true">!</span>
           <div>
-            <h2>Skillen ble ikke slettet</h2>
+            <h2>Slettingen ble ikke sendt</h2>
             <p>{state.error}</p>
           </div>
         </section>
@@ -87,7 +87,7 @@ export default function DeleteForm({
 
       <div className="editor-actions">
         <button type="button" className="danger-button" disabled={!ready} onClick={() => setConfirming(true)}>
-          {pending ? "Sletter …" : "Slett skill"}
+          {pending ? "Sender …" : "Send sletting til godkjenning"}
         </button>
         <Link className="secondary-link" href={cancelHref}>
           Avbryt, behold skillen
@@ -102,7 +102,7 @@ export default function DeleteForm({
       >
         <h2 id="delete-dialog-title">Er du sikker?</h2>
         <p>
-          <strong>{skill}</strong> blir slettet fra Innersource for alle. Dette er siste sjanse til å angre.
+          Slettingen av <strong>{skill}</strong> sendes til godkjenning. Når den er godkjent, fjernes skillen fra Innersource for alle.
         </p>
         <div className="editor-actions">
           <button
@@ -114,7 +114,7 @@ export default function DeleteForm({
               formRef.current?.requestSubmit();
             }}
           >
-            Ja, slett skillen
+            Ja, send til godkjenning
           </button>
           <button type="button" className="secondary-link" autoFocus onClick={() => setConfirming(false)}>
             Nei, avbryt

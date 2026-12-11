@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { logout, requireUser } from "@/lib/auth";
+import { findOpenChangeSafe } from "@/lib/approvals";
 import { getSkillForEdit } from "@/lib/skills";
 import type { SkillForEdit } from "@/types/skill";
 import SkillEditor from "./skill-editor";
@@ -15,6 +16,7 @@ export default async function EditSkillPage({
 
   let data: SkillForEdit | null = null;
   let errorMessage: string | null = null;
+  const pending = await findOpenChangeSafe(department, skill);
 
   try {
     data = await getSkillForEdit(department, skill);
@@ -40,11 +42,23 @@ export default async function EditSkillPage({
         <p className="eyebrow">{department} / REDIGER</p>
         <h1>{data?.skill.name ?? skill}</h1>
         <p className="page-intro">
-          Endringene lagres i Innersource med navnet ditt, slik at alle kan se hvem som endret hva.
+          Endringen sendes til godkjenning. En annen person tester og godkjenner den før den blir publisert.
         </p>
       </header>
 
-      {errorMessage || !data ? (
+      {pending ? (
+        <section className="notice" role="status">
+          <span className="notice-mark" aria-hidden="true">i</span>
+          <div>
+            <h2>En endring venter allerede på godkjenning</h2>
+            <p>
+              {pending.meta.authorName} har sendt en endring av denne skillen. Den må godkjennes eller
+              avvises før du kan gjøre nye endringer.{" "}
+              <Link href={`/godkjenning/${pending.iid}`}>Se endringen</Link>
+            </p>
+          </div>
+        </section>
+      ) : errorMessage || !data ? (
         <section className="notice notice-error" role="alert">
           <span className="notice-mark" aria-hidden="true">!</span>
           <div>
@@ -58,6 +72,7 @@ export default async function EditSkillPage({
           skill={skill}
           cancelHref={detailHref}
           lastCommitId={data.lastCommitId}
+          initialTests={data.tests}
           initial={{
             description: data.skill.description,
             version: data.skill.version ?? "",

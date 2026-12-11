@@ -1,3 +1,5 @@
+import type { TestCase } from "@/lib/skill-tests";
+
 export type Skill = {
   name: string;
   version?: string;
@@ -19,6 +21,7 @@ export type Skill = {
 export type SkillForEdit = {
   skill: Skill;
   lastCommitId: string;
+  tests: TestCase[];
 };
 
 export type SkillUpdate = {
@@ -27,4 +30,5 @@ export type SkillUpdate = {
   compatibility: string;
   content: string;
   lastCommitId: string;
+  tests: TestCase[];
 };

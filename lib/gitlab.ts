@@ -113,26 +113,33 @@ export type GitLabWriteResult = {
  * Sender en skriveforespørsel (POST) til prosjektet. Kaster bare ved nettverksfeil;
  * statuskoder som 400 og 403 returneres slik at kalleren kan gi en presis melding.
  */
-export async function gitlabProjectApiPost(
+export type GitLabMethod = "GET" | "POST" | "PUT" | "DELETE";
+
+/**
+ * Sender en skriveforespørsel til prosjektet. Kaster bare ved nettverksfeil;
+ * statuskoder som 400 og 403 returneres slik at kalleren kan gi en presis melding.
+ */
+export async function gitlabProjectApiSend(
+  method: GitLabMethod,
   endpoint: string,
-  body: unknown
+  body?: unknown
 ): Promise<GitLabWriteResult> {
   const configuration = getConfiguration();
   const projectPath = `/projects/${encodeURIComponent(configuration.projectId)}`;
   const requestUrl = `${configuration.url}/api/v4${projectPath}${endpoint}`;
-  console.info(`[GitLab] POST ${requestUrl}`);
+  console.info(`[GitLab] ${method} ${requestUrl}`);
 
   let response: Response;
   try {
     response = await fetch(requestUrl, {
-      method: "POST",
+      method,
       headers: {
         "PRIVATE-TOKEN": configuration.token,
-        "Content-Type": "application/json",
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
-      body: JSON.stringify(body),
+      body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(20_000),
     });
   } catch {
     throw new Error("Fikk ikke kontakt med GitLab. Endringen er ikke lagret.");
@@ -153,4 +160,21 @@ export async function gitlabProjectApiPost(
   }
 
   return { status: response.status, data };
+}
+
+export function gitlabProjectApiPost(endpoint: string, body: unknown): Promise<GitLabWriteResult> {
+  return gitlabProjectApiSend("POST", endpoint, body);
+}
+
+/** Henter feilmeldingen GitLab sendte, hvis den finnes. */
+export function gitlabMessage(data: unknown): string {
+  if (typeof data === "string") return data;
+  if (typeof data === "object" && data !== null) {
+    const record = data as Record<string, unknown>;
+    const message = record.message ?? record.error_description ?? record.error;
+    if (typeof message === "string") return message;
+    if (Array.isArray(message)) return message.join(" ");
+    if (typeof message === "object" && message !== null) return JSON.stringify(message);
+  }
+  return "";
 }

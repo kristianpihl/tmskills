@@ -1,7 +1,9 @@
 import Link from "next/link";
 import SkillMarkdown from "@/components/skill-markdown";
 import { getProject } from "@/lib/gitlab";
-import { getSkill } from "@/lib/skills";
+import { getSkill, getSkillTests } from "@/lib/skills";
+import { findOpenChangeSafe, KIND_LABEL } from "@/lib/approvals";
+import type { TestCase } from "@/lib/skill-tests";
 import { logout, requireUser } from "@/lib/auth";
 import CopyLinkButton from "./copy-link-button";
 
@@ -26,12 +28,15 @@ export default async function SkillDetailPage({
   const created = query.opprettet === "1";
   let detail;
   let project;
+  let tests: TestCase[] = [];
   let errorMessage: string | null = null;
+  const pending = await findOpenChangeSafe(department, skill);
 
   try {
-    [detail, project] = await Promise.all([
+    [detail, project, tests] = await Promise.all([
       getSkill(department, skill),
       getProject(),
+      getSkillTests(department, skill).catch(() => [] as TestCase[]),
     ]);
   } catch (error) {
     errorMessage =
@@ -101,13 +106,33 @@ export default async function SkillDetailPage({
             </section>
           )}
 
+          {pending && (
+            <section className="notice" role="status">
+              <span className="notice-mark" aria-hidden="true">i</span>
+              <div>
+                <h2>{KIND_LABEL[pending.meta.kind]} venter på godkjenning</h2>
+                <p>
+                  {pending.meta.authorName} har sendt en {pending.meta.kind === "slett" ? "sletting" : "endring"} av
+                  denne skillen. Versjonen under er den som er publisert nå.{" "}
+                  <Link href={`/godkjenning/${pending.iid}`}>Se endringen</Link>
+                </p>
+              </div>
+            </section>
+          )}
+
           <div className="skill-actions">
-            <Link
-              className="primary-link"
-              href={`/skills/${encodeURIComponent(department)}/${encodeURIComponent(skill)}/edit`}
-            >
-              Rediger <span aria-hidden="true">✎</span>
-            </Link>
+            {pending ? (
+              <Link className="primary-link" href={`/godkjenning/${pending.iid}`}>
+                Venter på godkjenning <span aria-hidden="true">→</span>
+              </Link>
+            ) : (
+              <Link
+                className="primary-link"
+                href={`/skills/${encodeURIComponent(department)}/${encodeURIComponent(skill)}/edit`}
+              >
+                Rediger <span aria-hidden="true">✎</span>
+              </Link>
+            )}
             <a
               className="secondary-link"
               href={`/api/skills/${encodeURIComponent(department)}/${encodeURIComponent(skill)}/download`}
@@ -120,12 +145,14 @@ export default async function SkillDetailPage({
                 Åpne i Innersource <span aria-hidden="true">↗</span>
               </a>
             )}
-            <Link
-              className="danger-link"
-              href={`/skills/${encodeURIComponent(department)}/${encodeURIComponent(skill)}/delete`}
-            >
-              Slett
-            </Link>
+            {!pending && (
+              <Link
+                className="danger-link"
+                href={`/skills/${encodeURIComponent(department)}/${encodeURIComponent(skill)}/delete`}
+              >
+                Slett
+              </Link>
+            )}
           </div>
 
           <dl className="skill-detail-metadata">
@@ -162,6 +189,23 @@ export default async function SkillDetailPage({
               <dd>{detail.updatedBy ?? "Ikke oppgitt"}</dd>
             </div>
           </dl>
+          <details className="skill-tests">
+            <summary>
+              Testtilfeller ({tests.length})
+              {tests.length === 0 && <span className="skill-tests-missing"> Mangler. Legg til ved neste endring.</span>}
+            </summary>
+            {tests.length > 0 && (
+              <ol>
+                {tests.map((test, index) => (
+                  <li key={index}>
+                    <p><strong>Oppgave:</strong> {test.prompt}</p>
+                    <p><strong>Et godt svar må inneholde:</strong> {test.expected}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </details>
+
           <article className="markdown-content">
             <SkillMarkdown>{detail.content}</SkillMarkdown>
           </article>

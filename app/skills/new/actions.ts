@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { createSkill } from "@/lib/skills";
+import { submitChange } from "@/lib/approvals";
+import { prepareSkillCreate } from "@/lib/skills";
 import { buildSkillMarkdown, emptyDraft, type SkillDraft } from "@/lib/skill-template";
 
 export type CreateSkillState = {
   error: string | null;
-  created?: { department: string; name: string };
+  created?: { iid: number };
 };
 
 // Henter utkastet fra skjemaet og bruker bare feltene malen kjenner, med riktige typer.
@@ -46,6 +47,7 @@ function readDraft(raw: string): SkillDraft {
   }));
   draft.areas = list(input.areas, (a) => ({ title: str(a.title), text: str(a.text) }));
   draft.dimensions = list(input.dimensions, (d) => ({ name: str(d.name), question: str(d.question) }));
+  draft.tests = list(input.tests, (t) => ({ prompt: str(t.prompt), expected: str(t.expected) }));
 
   return draft;
 }
@@ -64,9 +66,10 @@ export async function createSkillAction(
     }
 
     // Markdown bygges på serveren fra samme mal, slik at strukturen alltid blir lik.
-    const created = await createSkill(draft.department, buildSkillMarkdown(draft), user);
-    revalidatePath("/skills");
-    return { error: null, created };
+    const change = await prepareSkillCreate(draft.department, buildSkillMarkdown(draft), draft.tests);
+    const iid = await submitChange(change, user);
+    revalidatePath("/godkjenning");
+    return { error: null, created: { iid } };
   } catch (error) {
     return {
       error: error instanceof Error ? error.message : "Skillen ble ikke opprettet. Prøv igjen.",

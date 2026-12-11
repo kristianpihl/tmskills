@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getDepartments, getSkillsByDepartment } from "@/lib/skills";
 import { logout, requireUser } from "@/lib/auth";
+import { listChanges } from "@/lib/approvals";
 import type { Skill } from "@/types/skill";
 
 export const instant = false;
@@ -66,6 +67,9 @@ export default async function SkillsPage({ searchParams }: PageProps<"/skills">)
   const user = await requireUser();
   const query = await searchParams;
   const deletedSkill = typeof query.slettet === "string" ? query.slettet : null;
+  const pendingForMe = await listChanges()
+    .then(({ open }) => open.filter((change) => change.meta.authorId !== user.id).length)
+    .catch(() => null);
   let departmentSkills: DepartmentSkills[] = [];
   let errorMessage: string | null = null;
 
@@ -104,6 +108,10 @@ export default async function SkillsPage({ searchParams }: PageProps<"/skills">)
         <div className="skill-actions catalog-actions">
           <Link className="primary-link" href="/skills/new">
             Lag ny skill <span aria-hidden="true">+</span>
+          </Link>
+          <Link className="secondary-link" href="/godkjenning">
+            Til godkjenning
+            {pendingForMe ? <span className="count-badge">{pendingForMe}</span> : null}
           </Link>
         </div>
       </header>

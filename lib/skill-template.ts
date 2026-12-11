@@ -1,6 +1,8 @@
 // Felles mal for nye skills. Brukes både i veiviseren (forhåndsvisning) og på serveren,
 // slik at alle nye skills får samme oppsett som de eksisterende.
 
+import type { TestCase } from "@/lib/skill-tests";
+
 export type SkillRule = { title: string; text: string; before: string; after: string };
 export type SkillArea = { title: string; text: string };
 export type SkillDimension = { name: string; question: string };
@@ -28,6 +30,7 @@ export type SkillDraft = {
   exampleInput: string;
   exampleWeaknesses: string;
   exampleOutput: string;
+  tests: TestCase[];
 };
 
 export const SKILL_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -78,6 +81,7 @@ export function emptyDraft(department: string): SkillDraft {
     exampleInput: "",
     exampleWeaknesses: "",
     exampleOutput: "",
+    tests: [{ prompt: "", expected: "" }],
   };
 }
 

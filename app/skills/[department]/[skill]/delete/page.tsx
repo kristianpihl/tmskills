@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { logout, requireUser } from "@/lib/auth";
+import { findOpenChangeSafe } from "@/lib/approvals";
 import { getSkillForDelete, type SkillForDelete } from "@/lib/skills";
 import DeleteForm from "./delete-form";
 
@@ -21,6 +22,7 @@ export default async function DeleteSkillPage({
 
   let data: SkillForDelete | null = null;
   let errorMessage: string | null = null;
+  const pending = await findOpenChangeSafe(department, skill);
   try {
     data = await getSkillForDelete(department, skill);
   } catch (error) {
@@ -50,11 +52,22 @@ export default async function DeleteSkillPage({
         <p className="eyebrow">{department} / SLETT</p>
         <h1>Slette {data?.skill.name ?? skill}?</h1>
         <p className="page-intro">
-          Skillen fjernes fra Innersource for alle. Den kan bare hentes tilbake fra historikken i GitLab.
+          Slettingen sendes til godkjenning. Når en annen person har godkjent den, fjernes skillen fra Innersource for alle.
         </p>
       </header>
 
-      {errorMessage || !data ? (
+      {pending ? (
+        <section className="notice" role="status">
+          <span className="notice-mark" aria-hidden="true">i</span>
+          <div>
+            <h2>En endring venter allerede på godkjenning</h2>
+            <p>
+              Den må godkjennes eller avvises før skillen kan slettes.{" "}
+              <Link href={`/godkjenning/${pending.iid}`}>Se endringen</Link>
+            </p>
+          </div>
+        </section>
+      ) : errorMessage || !data ? (
         <section className="notice notice-error" role="alert">
           <span className="notice-mark" aria-hidden="true">!</span>
           <div>
@@ -69,7 +82,8 @@ export default async function DeleteSkillPage({
             <div>
               <h2>Dette skjer når du sletter</h2>
               <ul>
-                <li>Skillen forsvinner fra katalogen og kan ikke lastes ned fra portalen.</li>
+                <li>Slettingen må godkjennes av en annen person før den gjennomføres.</li>
+                <li>Etter godkjenning forsvinner skillen fra katalogen og kan ikke lastes ned fra portalen.</li>
                 <li>Alle som har lenket til den, får en side som ikke finnes.</li>
                 <li>
                   Kopier som allerede er lastet ned og lagt inn i Claude, Copilot eller andre verktøy,

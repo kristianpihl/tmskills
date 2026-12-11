@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { deleteSkill } from "@/lib/skills";
+import { submitChange } from "@/lib/approvals";
+import { prepareSkillDelete } from "@/lib/skills";
 
 export type DeleteSkillState = {
   error: string | null;
@@ -22,21 +23,18 @@ export async function deleteSkillAction(
   const department = text(formData, "department");
   const skill = text(formData, "skill");
 
+  let iid: number;
   try {
-    await deleteSkill(
-      department,
-      skill,
-      {
-        typedName: text(formData, "confirmName"),
-        understood: formData.get("understood") === "on",
-        lastCommitId: text(formData, "lastCommitId"),
-      },
-      user
-    );
+    const change = await prepareSkillDelete(department, skill, {
+      typedName: text(formData, "confirmName"),
+      understood: formData.get("understood") === "on",
+      lastCommitId: text(formData, "lastCommitId"),
+    });
+    iid = await submitChange(change, user);
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Skillen ble ikke slettet. Prøv igjen." };
   }
 
-  revalidatePath("/skills");
-  redirect(`/skills?slettet=${encodeURIComponent(skill)}`);
+  revalidatePath("/godkjenning");
+  redirect(`/godkjenning/${iid}?sendt=1`);
 }

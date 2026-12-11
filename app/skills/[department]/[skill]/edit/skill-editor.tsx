@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import SkillMarkdown from "@/components/skill-markdown";
+import TestCasesEditor from "@/components/test-cases-editor";
+import type { TestCase } from "@/lib/skill-tests";
 import { saveSkill, type SaveSkillState } from "./actions";
 
 type EditorValues = {
@@ -60,15 +62,20 @@ export default function SkillEditor({
   cancelHref,
   lastCommitId,
   initial,
+  initialTests,
 }: {
   department: string;
   skill: string;
   cancelHref: string;
   lastCommitId: string;
   initial: EditorValues;
+  initialTests: TestCase[];
 }) {
   const [values, setValues] = useState<EditorValues>(initial);
   const [mode, setMode] = useState<ViewMode>("split");
+  const [tests, setTests] = useState<TestCase[]>(
+    initialTests.length ? initialTests : [{ prompt: "", expected: "" }]
+  );
   const [state, formAction, pending] = useActionState<SaveSkillState, FormData>(saveSkill, {
     error: null,
   });
@@ -79,7 +86,8 @@ export default function SkillEditor({
     values.description !== initial.description ||
     values.version !== initial.version ||
     values.compatibility !== initial.compatibility ||
-    values.content !== initial.content;
+    values.content !== initial.content ||
+    JSON.stringify(tests) !== JSON.stringify(initialTests.length ? initialTests : [{ prompt: "", expected: "" }]);
 
   // Advar før man forlater siden med ulagrede endringer.
   useEffect(() => {
@@ -137,12 +145,13 @@ export default function SkillEditor({
       <input type="hidden" name="department" value={department} />
       <input type="hidden" name="skill" value={skill} />
       <input type="hidden" name="lastCommitId" value={lastCommitId} />
+      <input type="hidden" name="tests" value={JSON.stringify(tests)} />
 
       {state.error && (
         <section className="notice notice-error" role="alert">
           <span className="notice-mark" aria-hidden="true">!</span>
           <div>
-            <h2>Endringen ble ikke lagret</h2>
+            <h2>Endringen ble ikke sendt</h2>
             <p>{state.error}</p>
           </div>
         </section>
@@ -251,9 +260,18 @@ export default function SkillEditor({
         </div>
       </section>
 
+      <section className="editor-tests">
+        <h2 className="editor-section-title">Testtilfeller</h2>
+        <p className="editor-help">
+          Den som godkjenner endringen, kjører disse oppgavene i Copilot og sjekker at svaret holder mål.
+          {initialTests.length === 0 && " Skillen har ingen testtilfeller ennå, så du må legge inn minst ett."}
+        </p>
+        <TestCasesEditor tests={tests} onChange={setTests} />
+      </section>
+
       <div className="editor-actions">
         <button className="primary-link" type="submit" disabled={pending || !dirty}>
-          {pending ? "Lagrer …" : "Lagre endringer"}
+          {pending ? "Sender …" : "Send til godkjenning"}
         </button>
         <Link className="secondary-link" href={cancelHref}>
           Avbryt

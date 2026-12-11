@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import SkillMarkdown from "@/components/skill-markdown";
+import TestCasesEditor from "@/components/test-cases-editor";
+import { validateTests } from "@/lib/skill-tests";
 import {
   DESCRIPTION_MAX,
   SKILL_NAME_MAX,
@@ -22,7 +24,7 @@ import { createSkillAction, type CreateSkillState } from "./actions";
 const STORAGE_KEY = "tm-skills:ny-skill-utkast";
 const NEW_DEPARTMENT = "__ny__";
 
-type StepId = "grunnlag" | "formal" | "rolle" | "regler" | "innhold" | "prosess" | "kvalitet" | "eksempel" | "oversikt";
+type StepId = "grunnlag" | "formal" | "rolle" | "regler" | "innhold" | "prosess" | "kvalitet" | "eksempel" | "tester" | "oversikt";
 
 const STEPS: { id: StepId; title: string; intro: string }[] = [
   { id: "grunnlag", title: "Navn og avdeling", intro: "Gi skillen et navn og velg hvilken avdeling den hører til." },
@@ -45,7 +47,16 @@ const STEPS: { id: StepId; title: string; intro: string }[] = [
   { id: "prosess", title: "Prosess og output", intro: "Hvordan AI-en jobber, og hvordan resultatet skal se ut." },
   { id: "kvalitet", title: "Kvalitetssjekk", intro: "Hva AI-en skal sjekke før den leverer, og hvordan den gir seg selv karakter." },
   { id: "eksempel", title: "Eksempel", intro: "Et eksempel viser AI-en hva godt resultat er. Det er ofte den delen som betyr mest." },
-  { id: "oversikt", title: "Se over og opprett", intro: "Slik blir skillen. Gå tilbake til et steg hvis noe skal endres." },
+  {
+    id: "tester",
+    title: "Testtilfeller",
+    intro: "Testtilfellene brukes av den som godkjenner skillen. De kjører oppgavene i Copilot og sjekker at svaret holder mål. Lag gjerne to eller tre.",
+  },
+  {
+    id: "oversikt",
+    title: "Se over og send",
+    intro: "Slik blir skillen. Når du sender den, må en annen person teste og godkjenne den før den blir publisert.",
+  },
 ];
 
 type StoredDraft = { draft: SkillDraft; step: number; nameTouched: boolean; newDepartment: boolean };
@@ -109,7 +120,7 @@ export default function SkillWizard({
         );
         if (hasContent) {
           // eslint-disable-next-line react-hooks/set-state-in-effect -- engangs gjenoppretting fra localStorage
-          setDraft({ ...emptyDraft(defaultDepartment), ...stored.draft });
+          setDraft({ ...emptyDraft(defaultDepartment), ...stored.draft, tests: stored.draft.tests?.length ? stored.draft.tests : [{ prompt: "", expected: "" }] });
           setStep(Math.min(stored.step ?? 0, STEPS.length - 1));
           setVisited(Math.min(stored.step ?? 0, STEPS.length - 1));
           setNameTouched(Boolean(stored.nameTouched));
@@ -132,8 +143,7 @@ export default function SkillWizard({
   useEffect(() => {
     if (!state.created) return;
     window.localStorage.removeItem(STORAGE_KEY);
-    const { department, name } = state.created;
-    router.push(`/skills/${encodeURIComponent(department)}/${encodeURIComponent(name)}?opprettet=1`);
+    router.push(`/godkjenning/${state.created.iid}?sendt=1`);
   }, [state.created, router]);
 
   function update<K extends keyof SkillDraft>(key: K, value: SkillDraft[K]) {
@@ -187,6 +197,11 @@ export default function SkillWizard({
         if (!draft.exampleInput.trim()) errors.push("Skriv et eksempel på innspill fra bruker.");
         if (!draft.exampleOutput.trim()) errors.push("Skriv hvordan ferdig resultat ser ut.");
         break;
+      case "tester": {
+        const testError = validateTests(draft.tests ?? []);
+        if (testError) errors.push(testError);
+        break;
+      }
     }
     return errors;
   }
@@ -666,6 +681,38 @@ export default function SkillWizard({
             </>
           )}
 
+          {current.id === "tester" && (
+            <>
+              <div className="wizard-generated">
+                <p className="wizard-generated-label">Slik lager du gode testtilfeller</p>
+                <p>
+                  Bruk realistiske oppgaver, gjerne én enkel og én vanskelig. Skriv konkret hva svaret
+                  må inneholde, slik at testeren kan avgjøre om det er bestått uten å spørre deg.
+                </p>
+              </div>
+              {draft.exampleInput.trim() && !(draft.tests ?? []).some((test) => test.prompt.trim()) && (
+                <button
+                  type="button"
+                  className="secondary-link"
+                  onClick={() =>
+                    update("tests", [
+                      {
+                        prompt: draft.exampleInput,
+                        expected: "Svaret skal ligne på den ferdige versjonen i eksemplet, med samme struktur og nivå.",
+                      },
+                    ])
+                  }
+                >
+                  Bruk eksemplet som første testtilfelle
+                </button>
+              )}
+              <TestCasesEditor
+                tests={draft.tests?.length ? draft.tests : [{ prompt: "", expected: "" }]}
+                onChange={(tests) => update("tests", tests)}
+              />
+            </>
+          )}
+
           {current.id === "oversikt" && (
             <>
               {firstInvalidStep >= 0 && (
@@ -724,13 +771,16 @@ export default function SkillWizard({
                   <SkillMarkdown>{markdown.replace(/^---[\s\S]*?\n---\n/, "")}</SkillMarkdown>
                 </article>
               )}
-              <p className="editor-help">Etter at skillen er opprettet kan du finpusse teksten med Rediger.</p>
+              <p className="editor-help">
+                {(draft.tests ?? []).length} testtilfelle{(draft.tests ?? []).length === 1 ? "" : "r"} følger med.
+                Skillen blir synlig i katalogen først når en annen person har testet og godkjent den.
+              </p>
 
               {state.error && (
                 <section className="notice notice-error" role="alert">
                   <span className="notice-mark" aria-hidden="true">!</span>
                   <div>
-                    <h2>Skillen ble ikke opprettet</h2>
+                    <h2>Skillen ble ikke sendt</h2>
                     <p>{state.error}</p>
                   </div>
                 </section>
@@ -764,7 +814,7 @@ export default function SkillWizard({
             <form action={formAction}>
               <input type="hidden" name="draft" value={JSON.stringify(draft)} />
               <button className="primary-link" type="submit" disabled={pending || firstInvalidStep >= 0 || Boolean(state.created)}>
-                {pending || state.created ? "Oppretter …" : "Opprett skill i Innersource"}
+                {pending || state.created ? "Sender …" : "Send til godkjenning"}
               </button>
             </form>
           )}
