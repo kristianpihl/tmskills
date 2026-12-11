@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { departmentsUnder, organization } from "@/config/organization";
 import { personKey } from "@/lib/owners";
 import SkillWizard from "./skill-wizard";
-import AppHeader from "@/components/app-header";
+import SiteHeader from "@/components/site-header";
 
 export const instant = false;
 
@@ -24,28 +24,30 @@ export default async function NewSkillPage({ searchParams }: PageProps<"/skills/
     : "/mine-skills";
 
   return (
-    <main className="page-wrap skills-page">
-      <header className="page-heading">
-        <div className="status-topbar">
-          <Link className="back-link" href={backHref}>
-            <span aria-hidden="true">←</span> Tilbake
-          </Link>
-          <AppHeader user={user} />
-        </div>
-        <p className="eyebrow">TM SKILLS / NY SKILL</p>
-        <h1>Lag en ny skill</h1>
-        <p className="page-intro">
-          Svar på spørsmålene steg for steg. Portalen setter sammen svarene til en skill med samme
-          oppsett som de andre, og du ser resultatet før den sendes til godkjenning.
-        </p>
-      </header>
+    <div className="home-shell">
+      <SiteHeader user={user} />
+      <main className="page-wrap skills-page">
+        <header className="page-heading">
+          <div className="status-topbar">
+            <Link className="back-link" href={backHref}>
+              <span aria-hidden="true">←</span> Tilbake
+            </Link>
+          </div>
+          <p className="eyebrow">TM SKILLS / NY SKILL</p>
+          <h1>Lag en ny skill</h1>
+          <p className="page-intro">
+            Svar på spørsmålene steg for steg. Portalen setter sammen svarene til en skill med samme
+            oppsett som de andre, og du ser resultatet før den sendes til godkjenning.
+          </p>
+        </header>
 
-      <SkillWizard
-        departments={departments}
-        defaultDepartment={departments.some((d) => d.id === user.role) ? user.role : departments[0].id}
-        personalKey={myKey}
-        forcedOwner={forcedOwner}
-      />
-    </main>
+        <SkillWizard
+          departments={departments}
+          defaultDepartment={departments.some((d) => d.id === user.role) ? user.role : departments[0].id}
+          personalKey={myKey}
+          forcedOwner={forcedOwner}
+        />
+      </main>
+    </div>
   );
 }

@@ -11,7 +11,7 @@ import {
 } from "@/lib/approvals";
 import TestRunner from "./test-runner";
 import DecisionPanel from "./decision-panel";
-import AppHeader from "@/components/app-header";
+import SiteHeader from "@/components/site-header";
 
 export const instant = false;
 
@@ -124,169 +124,171 @@ export default async function ChangePage({ params, searchParams }: PageProps<"/g
   const lastDecision = change?.decisions[change.decisions.length - 1];
 
   return (
-    <main className="page-wrap skills-page">
-      <header className="page-heading">
-        <div className="status-topbar">
-          <Link className="back-link" href="/godkjenning">
-            <span aria-hidden="true">←</span> Til godkjenning
-          </Link>
-          <AppHeader user={user} />
-        </div>
-        <p className="eyebrow">GODKJENNING / NR. {rawIid}</p>
-        <h1>{change ? `${KIND_LABEL[change.meta.kind]}: ${change.meta.skill}` : "Endring"}</h1>
-        {change && (
-          <p className="page-intro">
-            {change.meta.department} · sendt av {change.meta.authorName} ({change.meta.authorRole}) ·{" "}
-            {formatDateTime(change.createdAt)}
-            {change.webUrl && (
-              <>
-                {" · "}
-                <a href={change.webUrl} target="_blank" rel="noreferrer">
-                  Se i Innersource ↗
-                </a>
-              </>
-            )}
-          </p>
-        )}
-      </header>
-
-      {errorMessage || !change ? (
-        <section className="notice notice-error" role="alert">
-          <span className="notice-mark" aria-hidden="true">!</span>
-          <div>
-            <h2>Kunne ikke hente endringen</h2>
-            <p>{errorMessage}</p>
+    <div className="home-shell">
+      <SiteHeader user={user} current="/godkjenning" />
+      <main className="page-wrap skills-page">
+        <header className="page-heading">
+          <div className="status-topbar">
+            <Link className="back-link" href="/godkjenning">
+              <span aria-hidden="true">←</span> Til godkjenning
+            </Link>
           </div>
-        </section>
-      ) : (
-        <div className="review-layout">
-          {query.sendt === "1" && change.state === "opened" && (
-            <section className="notice notice-success" role="status">
-              <span className="notice-mark" aria-hidden="true">✓</span>
-              <div>
-                <h2>Sendt til godkjenning</h2>
-                <p>
-                  {change.meta.kind === "slett"
-                    ? "En annen person må godkjenne slettingen før skillen fjernes."
-                    : "En annen person må teste og godkjenne endringen før den blir publisert. Del gjerne lenken til denne siden."}
-                </p>
-              </div>
-            </section>
-          )}
-          {change.state === "merged" && (
-            <section className="notice notice-success" role="status">
-              <span className="notice-mark" aria-hidden="true">✓</span>
-              <div>
-                <h2>{change.meta.kind === "slett" ? "Slettingen er godkjent" : "Endringen er godkjent og publisert"}</h2>
-                <p>
-                  {lastDecision ? `Godkjent av ${lastDecision.byName}, ${formatDateTime(lastDecision.at)}. ` : ""}
-                  {change.meta.kind === "slett" ? (
-                    "Skillen er fjernet fra katalogen."
-                  ) : (
-                    <Link href={skillHref}>Gå til skillen</Link>
-                  )}
-                </p>
-              </div>
-            </section>
-          )}
-          {change.state === "closed" && (
-            <section className="notice" role="status">
-              <span className="notice-mark" aria-hidden="true">i</span>
-              <div>
-                <h2>{lastDecision?.decision === "trukket" ? "Trukket tilbake" : "Avvist"}</h2>
-                <p>
-                  {lastDecision ? `${lastDecision.byName}, ${formatDateTime(lastDecision.at)}.` : "Endringen er lukket."}
-                  {lastDecision?.reason ? ` Begrunnelse: ${lastDecision.reason}` : ""}
-                </p>
-              </div>
-            </section>
-          )}
-
-          <Progress change={change} />
-
-          <section className="review-section">
-            <h2>Hva er endret</h2>
-            {change.files.length === 0 ? (
-              <p className="editor-help">GitLab har ikke laget sammenligningen ennå. Last siden på nytt om litt.</p>
-            ) : (
-              change.files.map((file) => <DiffView key={file.path} file={file} />)
-            )}
-            {change.skillMarkdown && (
-              <details className="diff-file">
-                <summary>
-                  <span className="diff-badge diff-badge-endret">vis</span>
-                  Slik ser skillen ut etter endringen
-                </summary>
-                <article className="markdown-content review-preview">
-                  <SkillMarkdown>{change.skillMarkdown.replace(/^---[\s\S]*?\n---\r?\n/, "")}</SkillMarkdown>
-                </article>
-              </details>
-            )}
-          </section>
-
-          {change.meta.kind !== "slett" && (
-            <section className="review-section">
-              <h2>Test</h2>
-              {run && (
-                <div className={run.results.every((r) => r.passed) ? "test-summary test-summary-pass" : "test-summary test-summary-fail"}>
-                  <strong>
-                    Siste test av denne versjonen: {run.results.filter((r) => r.passed).length} av {run.results.length} bestått
-                  </strong>
-                  <span>
-                    {" "}
-                    ({run.testerName}, {formatDateTime(run.at)})
-                  </span>
-                  <ul>
-                    {run.results.map((result) => (
-                      <li key={result.index}>
-                        Test {result.index + 1}: {result.passed ? "Bestått" : "Ikke bestått"}
-                        {result.comment ? `. ${result.comment}` : ""}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+          <p className="eyebrow">GODKJENNING / NR. {rawIid}</p>
+          <h1>{change ? `${KIND_LABEL[change.meta.kind]}: ${change.meta.skill}` : "Endring"}</h1>
+          {change && (
+            <p className="page-intro">
+              {change.meta.department} · sendt av {change.meta.authorName} ({change.meta.authorRole}) ·{" "}
+              {formatDateTime(change.createdAt)}
+              {change.webUrl && (
+                <>
+                  {" · "}
+                  <a href={change.webUrl} target="_blank" rel="noreferrer">
+                    Se i Innersource ↗
+                  </a>
+                </>
               )}
-              {change.state === "opened" &&
-                (change.tests.length === 0 || !change.skillMarkdown ? (
-                  <p className="decision-blocker">
-                    Skillen har ingen testtilfeller. Forfatteren må trekke tilbake endringen og legge inn testtilfeller.
+            </p>
+          )}
+        </header>
+
+        {errorMessage || !change ? (
+          <section className="notice notice-error" role="alert">
+            <span className="notice-mark" aria-hidden="true">!</span>
+            <div>
+              <h2>Kunne ikke hente endringen</h2>
+              <p>{errorMessage}</p>
+            </div>
+          </section>
+        ) : (
+          <div className="review-layout">
+            {query.sendt === "1" && change.state === "opened" && (
+              <section className="notice notice-success" role="status">
+                <span className="notice-mark" aria-hidden="true">✓</span>
+                <div>
+                  <h2>Sendt til godkjenning</h2>
+                  <p>
+                    {change.meta.kind === "slett"
+                      ? "En annen person må godkjenne slettingen før skillen fjernes."
+                      : "En annen person må teste og godkjenne endringen før den blir publisert. Del gjerne lenken til denne siden."}
                   </p>
-                ) : (
-                  <details className="test-details" open={!run}>
-                    <summary>{run ? "Test på nytt" : "Kjør testene"}</summary>
-                    <TestRunner iid={change.iid} sha={change.sha} tests={change.tests} skillMarkdown={change.skillMarkdown} />
-                  </details>
-                ))}
-              {olderRuns.length > 0 && (
-                <details className="test-history">
-                  <summary>Tidligere tester ({olderRuns.length})</summary>
-                  <ul>
-                    {olderRuns.map((item) => (
-                      <li key={item.at}>
-                        {formatDateTime(item.at)}, {item.testerName}: {item.results.filter((r) => r.passed).length} av{" "}
-                        {item.results.length} bestått{item.sha !== change.sha ? " (eldre versjon)" : ""}
-                      </li>
-                    ))}
-                  </ul>
+                </div>
+              </section>
+            )}
+            {change.state === "merged" && (
+              <section className="notice notice-success" role="status">
+                <span className="notice-mark" aria-hidden="true">✓</span>
+                <div>
+                  <h2>{change.meta.kind === "slett" ? "Slettingen er godkjent" : "Endringen er godkjent og publisert"}</h2>
+                  <p>
+                    {lastDecision ? `Godkjent av ${lastDecision.byName}, ${formatDateTime(lastDecision.at)}. ` : ""}
+                    {change.meta.kind === "slett" ? (
+                      "Skillen er fjernet fra katalogen."
+                    ) : (
+                      <Link href={skillHref}>Gå til skillen</Link>
+                    )}
+                  </p>
+                </div>
+              </section>
+            )}
+            {change.state === "closed" && (
+              <section className="notice" role="status">
+                <span className="notice-mark" aria-hidden="true">i</span>
+                <div>
+                  <h2>{lastDecision?.decision === "trukket" ? "Trukket tilbake" : "Avvist"}</h2>
+                  <p>
+                    {lastDecision ? `${lastDecision.byName}, ${formatDateTime(lastDecision.at)}.` : "Endringen er lukket."}
+                    {lastDecision?.reason ? ` Begrunnelse: ${lastDecision.reason}` : ""}
+                  </p>
+                </div>
+              </section>
+            )}
+
+            <Progress change={change} />
+
+            <section className="review-section">
+              <h2>Hva er endret</h2>
+              {change.files.length === 0 ? (
+                <p className="editor-help">GitLab har ikke laget sammenligningen ennå. Last siden på nytt om litt.</p>
+              ) : (
+                change.files.map((file) => <DiffView key={file.path} file={file} />)
+              )}
+              {change.skillMarkdown && (
+                <details className="diff-file">
+                  <summary>
+                    <span className="diff-badge diff-badge-endret">vis</span>
+                    Slik ser skillen ut etter endringen
+                  </summary>
+                  <article className="markdown-content review-preview">
+                    <SkillMarkdown>{change.skillMarkdown.replace(/^---[\s\S]*?\n---\r?\n/, "")}</SkillMarkdown>
+                  </article>
                 </details>
               )}
             </section>
-          )}
 
-          {change.state === "opened" && (
-            <section className="review-section">
-              <h2>Beslutning</h2>
-              <DecisionPanel
-                iid={change.iid}
-                sha={change.sha}
-                isAuthor={isAuthor}
-                blocker={approvalBlocker(change, user)}
-                kindLabel={KIND_LABEL[change.meta.kind]}
-              />
-            </section>
-          )}
-        </div>
-      )}
-    </main>
+            {change.meta.kind !== "slett" && (
+              <section className="review-section">
+                <h2>Test</h2>
+                {run && (
+                  <div className={run.results.every((r) => r.passed) ? "test-summary test-summary-pass" : "test-summary test-summary-fail"}>
+                    <strong>
+                      Siste test av denne versjonen: {run.results.filter((r) => r.passed).length} av {run.results.length} bestått
+                    </strong>
+                    <span>
+                      {" "}
+                      ({run.testerName}, {formatDateTime(run.at)})
+                    </span>
+                    <ul>
+                      {run.results.map((result) => (
+                        <li key={result.index}>
+                          Test {result.index + 1}: {result.passed ? "Bestått" : "Ikke bestått"}
+                          {result.comment ? `. ${result.comment}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {change.state === "opened" &&
+                  (change.tests.length === 0 || !change.skillMarkdown ? (
+                    <p className="decision-blocker">
+                      Skillen har ingen testtilfeller. Forfatteren må trekke tilbake endringen og legge inn testtilfeller.
+                    </p>
+                  ) : (
+                    <details className="test-details" open={!run}>
+                      <summary>{run ? "Test på nytt" : "Kjør testene"}</summary>
+                      <TestRunner iid={change.iid} sha={change.sha} tests={change.tests} skillMarkdown={change.skillMarkdown} />
+                    </details>
+                  ))}
+                {olderRuns.length > 0 && (
+                  <details className="test-history">
+                    <summary>Tidligere tester ({olderRuns.length})</summary>
+                    <ul>
+                      {olderRuns.map((item) => (
+                        <li key={item.at}>
+                          {formatDateTime(item.at)}, {item.testerName}: {item.results.filter((r) => r.passed).length} av{" "}
+                          {item.results.length} bestått{item.sha !== change.sha ? " (eldre versjon)" : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </section>
+            )}
+
+            {change.state === "opened" && (
+              <section className="review-section">
+                <h2>Beslutning</h2>
+                <DecisionPanel
+                  iid={change.iid}
+                  sha={change.sha}
+                  isAuthor={isAuthor}
+                  blocker={approvalBlocker(change, user)}
+                  kindLabel={KIND_LABEL[change.meta.kind]}
+                />
+              </section>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
   );
 }

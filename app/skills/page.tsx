@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { listChanges } from "@/lib/approvals";
 import type { Skill } from "@/types/skill";
 import { skillHref } from "@/lib/owners";
-import AppHeader from "@/components/app-header";
+import SiteHeader from "@/components/site-header";
 
 export const instant = false;
 
@@ -90,78 +90,80 @@ export default async function SkillsPage({ searchParams }: PageProps<"/skills">)
   }
 
   return (
-    <main className="page-wrap skills-page">
-      <header className="page-heading">
-        <div className="status-topbar">
-          <Link className="back-link" href="/">
-            <span aria-hidden="true">←</span> Til forsiden
-          </Link>
-          <AppHeader user={user} />
-        </div>
-        <p className="eyebrow">TM SKILLS / KUNNSKAP</p>
-        <h1>Skill-katalog</h1>
-        <p className="page-intro">Skills fra alle avdelinger, hentet direkte fra GitLab.</p>
-        <div className="skill-actions catalog-actions">
-          <Link className="primary-link" href="/skills/new">
-            Lag ny skill <span aria-hidden="true">+</span>
-          </Link>
-          <Link className="secondary-link" href="/godkjenning">
-            Til godkjenning
-            {pendingForMe ? <span className="count-badge">{pendingForMe}</span> : null}
-          </Link>
-        </div>
-      </header>
-
-      {deletedSkill && (
-        <section className="notice notice-success" role="status">
-          <span className="notice-mark" aria-hidden="true">✓</span>
-          <div>
-            <h2>Skillen «{deletedSkill}» er slettet</h2>
-            <p>Den er fjernet fra Innersource. Ved behov kan den hentes tilbake fra historikken i GitLab.</p>
+    <div className="home-shell">
+      <SiteHeader user={user} current="/skills" />
+      <main className="page-wrap skills-page">
+        <header className="page-heading">
+          <div className="status-topbar">
+            <Link className="back-link" href="/">
+              <span aria-hidden="true">←</span> Til forsiden
+            </Link>
           </div>
-        </section>
-      )}
-
-      {errorMessage ? (
-        <section className="notice notice-error" role="alert">
-          <span className="notice-mark" aria-hidden="true">!</span>
-          <div>
-            <h2>Kunne ikke hente katalogen</h2>
-            <p>{errorMessage}</p>
+          <p className="eyebrow">TM SKILLS / KUNNSKAP</p>
+          <h1>Skill-katalog</h1>
+          <p className="page-intro">Skills fra alle avdelinger, hentet direkte fra GitLab.</p>
+          <div className="skill-actions catalog-actions">
+            <Link className="primary-link" href="/skills/new">
+              Lag ny skill <span aria-hidden="true">+</span>
+            </Link>
+            <Link className="secondary-link" href="/godkjenning">
+              Til godkjenning
+              {pendingForMe ? <span className="count-badge">{pendingForMe}</span> : null}
+            </Link>
           </div>
-        </section>
-      ) : departmentSkills.length === 0 ? (
-        <p className="skills-empty">Ingen avdelinger eller skills er publisert ennå.</p>
-      ) : (
-        <div className="catalog-departments">
-          {departmentSkills.map(({ department, skills }) => (
-            <section
-              className="catalog-department"
-              key={department}
-              aria-labelledby={`department-${department}`}
-            >
-              <header className="catalog-department-heading">
-                <div>
-                  <p className="eyebrow">AVDELING</p>
-                  <h2 id={`department-${department}`}>{department}</h2>
-                </div>
-                <span className="skills-count">{skills.length}</span>
-              </header>
-              {skills.length > 0 ? (
-                <div className="catalog-skill-list">
-                  {skills.map((skill) => (
-                    <SkillCard key={skill.path} skill={skill} />
-                  ))}
-                </div>
-              ) : (
-                <p className="skills-empty">
-                  Denne avdelingen har ingen publiserte skills ennå.
-                </p>
-              )}
-            </section>
-          ))}
-        </div>
-      )}
-    </main>
+        </header>
+
+        {deletedSkill && (
+          <section className="notice notice-success" role="status">
+            <span className="notice-mark" aria-hidden="true">✓</span>
+            <div>
+              <h2>Skillen «{deletedSkill}» er slettet</h2>
+              <p>Den er fjernet fra Innersource. Ved behov kan den hentes tilbake fra historikken i GitLab.</p>
+            </div>
+          </section>
+        )}
+
+        {errorMessage ? (
+          <section className="notice notice-error" role="alert">
+            <span className="notice-mark" aria-hidden="true">!</span>
+            <div>
+              <h2>Kunne ikke hente katalogen</h2>
+              <p>{errorMessage}</p>
+            </div>
+          </section>
+        ) : departmentSkills.length === 0 ? (
+          <p className="skills-empty">Ingen avdelinger eller skills er publisert ennå.</p>
+        ) : (
+          <div className="catalog-departments">
+            {departmentSkills.map(({ department, skills }) => (
+              <section
+                className="catalog-department"
+                key={department}
+                aria-labelledby={`department-${department}`}
+              >
+                <header className="catalog-department-heading">
+                  <div>
+                    <p className="eyebrow">AVDELING</p>
+                    <h2 id={`department-${department}`}>{department}</h2>
+                  </div>
+                  <span className="skills-count">{skills.length}</span>
+                </header>
+                {skills.length > 0 ? (
+                  <div className="catalog-skill-list">
+                    {skills.map((skill) => (
+                      <SkillCard key={skill.path} skill={skill} />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="skills-empty">
+                    Denne avdelingen har ingen publiserte skills ennå.
+                  </p>
+                )}
+              </section>
+            ))}
+          </div>
+        )}
+      </main>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { KIND_LABEL, listChanges, type ChangeSummary } from "@/lib/approvals";
-import AppHeader from "@/components/app-header";
+import SiteHeader from "@/components/site-header";
 
 export const instant = false;
 
@@ -52,69 +52,71 @@ export default async function ApprovalsPage() {
   const mine = open.filter((change) => change.meta.authorId === user.id);
 
   return (
-    <main className="page-wrap skills-page">
-      <header className="page-heading">
-        <div className="status-topbar">
-          <Link className="back-link" href="/skills">
-            <span aria-hidden="true">←</span> Til katalogen
-          </Link>
-          <AppHeader user={user} />
-        </div>
-        <p className="eyebrow">TM SKILLS / GODKJENNING</p>
-        <h1>Til godkjenning</h1>
-        <p className="page-intro">
-          Nye skills, endringer og slettinger blir publisert først når en annen person har testet og godkjent dem.
-        </p>
-      </header>
-
-      {errorMessage ? (
-        <section className="notice notice-error" role="alert">
-          <span className="notice-mark" aria-hidden="true">!</span>
-          <div>
-            <h2>Kunne ikke hente endringene</h2>
-            <p>{errorMessage}</p>
+    <div className="home-shell">
+      <SiteHeader user={user} current="/godkjenning" />
+      <main className="page-wrap skills-page">
+        <header className="page-heading">
+          <div className="status-topbar">
+            <Link className="back-link" href="/skills">
+              <span aria-hidden="true">←</span> Til katalogen
+            </Link>
           </div>
-        </section>
-      ) : (
-        <div className="review-layout">
-          <section className="review-section">
-            <h2>Venter på deg ({forMe.length})</h2>
-            {forMe.length ? (
-              <ul className="change-list">
-                {forMe.map((change) => (
-                  <ChangeRow key={change.iid} change={change} userId={user.id} />
-                ))}
-              </ul>
-            ) : (
-              <p className="skills-empty">Ingen endringer venter på deg.</p>
-            )}
-          </section>
+          <p className="eyebrow">TM SKILLS / GODKJENNING</p>
+          <h1>Til godkjenning</h1>
+          <p className="page-intro">
+            Nye skills, endringer og slettinger blir publisert først når en annen person har testet og godkjent dem.
+          </p>
+        </header>
 
-          <section className="review-section">
-            <h2>Dine endringer som venter ({mine.length})</h2>
-            {mine.length ? (
-              <ul className="change-list">
-                {mine.map((change) => (
-                  <ChangeRow key={change.iid} change={change} userId={user.id} />
-                ))}
-              </ul>
-            ) : (
-              <p className="skills-empty">Du har ingen endringer som venter.</p>
-            )}
+        {errorMessage ? (
+          <section className="notice notice-error" role="alert">
+            <span className="notice-mark" aria-hidden="true">!</span>
+            <div>
+              <h2>Kunne ikke hente endringene</h2>
+              <p>{errorMessage}</p>
+            </div>
           </section>
-
-          {recent.length > 0 && (
+        ) : (
+          <div className="review-layout">
             <section className="review-section">
-              <h2>Nylig behandlet</h2>
-              <ul className="change-list change-list-muted">
-                {recent.map((change) => (
-                  <ChangeRow key={change.iid} change={change} userId={user.id} />
-                ))}
-              </ul>
+              <h2>Venter på deg ({forMe.length})</h2>
+              {forMe.length ? (
+                <ul className="change-list">
+                  {forMe.map((change) => (
+                    <ChangeRow key={change.iid} change={change} userId={user.id} />
+                  ))}
+                </ul>
+              ) : (
+                <p className="skills-empty">Ingen endringer venter på deg.</p>
+              )}
             </section>
-          )}
-        </div>
-      )}
-    </main>
+
+            <section className="review-section">
+              <h2>Dine endringer som venter ({mine.length})</h2>
+              {mine.length ? (
+                <ul className="change-list">
+                  {mine.map((change) => (
+                    <ChangeRow key={change.iid} change={change} userId={user.id} />
+                  ))}
+                </ul>
+              ) : (
+                <p className="skills-empty">Du har ingen endringer som venter.</p>
+              )}
+            </section>
+
+            {recent.length > 0 && (
+              <section className="review-section">
+                <h2>Nylig behandlet</h2>
+                <ul className="change-list change-list-muted">
+                  {recent.map((change) => (
+                    <ChangeRow key={change.iid} change={change} userId={user.id} />
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
   );
 }

@@ -4,7 +4,7 @@ import { findOpenChangeSafe } from "@/lib/approvals";
 import { canModify, getSkillForEdit } from "@/lib/skills";
 import type { SkillForEdit } from "@/types/skill";
 import SkillEditor from "./skill-editor";
-import AppHeader from "@/components/app-header";
+import SiteHeader from "@/components/site-header";
 
 export const instant = false;
 
@@ -31,64 +31,66 @@ export default async function EditSkillPage({
   }
 
   return (
-    <main className="page-wrap skills-page">
-      <header className="page-heading">
-        <div className="status-topbar">
-          <Link className="back-link" href={detailHref}>
-            <span aria-hidden="true">←</span> Tilbake til skillen
-          </Link>
-          <AppHeader user={user} />
-        </div>
-        <p className="eyebrow">{department} / REDIGER</p>
-        <h1>{data?.skill.name ?? skill}</h1>
-        <p className="page-intro">
-          Endringen sendes til godkjenning. En annen person tester og godkjenner den før den blir publisert.
-        </p>
-      </header>
+    <div className="home-shell">
+      <SiteHeader user={user} current="/skills" />
+      <main className="page-wrap skills-page">
+        <header className="page-heading">
+          <div className="status-topbar">
+            <Link className="back-link" href={detailHref}>
+              <span aria-hidden="true">←</span> Tilbake til skillen
+            </Link>
+          </div>
+          <p className="eyebrow">{department} / REDIGER</p>
+          <h1>{data?.skill.name ?? skill}</h1>
+          <p className="page-intro">
+            Endringen sendes til godkjenning. En annen person tester og godkjenner den før den blir publisert.
+          </p>
+        </header>
 
-      {!mayModify ? (
-        <section className="notice notice-error" role="alert">
-          <span className="notice-mark" aria-hidden="true">!</span>
-          <div>
-            <h2>Dette er en personlig skill</h2>
-            <p>Bare eieren kan endre eller slette den. Du kan laste den ned og lage din egen variant.</p>
-          </div>
-        </section>
-      ) : pending ? (
-        <section className="notice" role="status">
-          <span className="notice-mark" aria-hidden="true">i</span>
-          <div>
-            <h2>En endring venter allerede på godkjenning</h2>
-            <p>
-              {pending.meta.authorName} har sendt en endring av denne skillen. Den må godkjennes eller
-              avvises før du kan gjøre nye endringer.{" "}
-              <Link href={`/godkjenning/${pending.iid}`}>Se endringen</Link>
-            </p>
-          </div>
-        </section>
-      ) : errorMessage || !data ? (
-        <section className="notice notice-error" role="alert">
-          <span className="notice-mark" aria-hidden="true">!</span>
-          <div>
-            <h2>Kunne ikke åpne skillen for redigering</h2>
-            <p>{errorMessage}</p>
-          </div>
-        </section>
-      ) : (
-        <SkillEditor
-          department={department}
-          skill={skill}
-          cancelHref={detailHref}
-          lastCommitId={data.lastCommitId}
-          initialTests={data.tests}
-          initial={{
-            description: data.skill.description,
-            version: data.skill.version ?? "",
-            compatibility: data.skill.compatibility ?? "",
-            content: data.skill.content,
-          }}
-        />
-      )}
-    </main>
+        {!mayModify ? (
+          <section className="notice notice-error" role="alert">
+            <span className="notice-mark" aria-hidden="true">!</span>
+            <div>
+              <h2>Dette er en personlig skill</h2>
+              <p>Bare eieren kan endre eller slette den. Du kan laste den ned og lage din egen variant.</p>
+            </div>
+          </section>
+        ) : pending ? (
+          <section className="notice" role="status">
+            <span className="notice-mark" aria-hidden="true">i</span>
+            <div>
+              <h2>En endring venter allerede på godkjenning</h2>
+              <p>
+                {pending.meta.authorName} har sendt en endring av denne skillen. Den må godkjennes eller
+                avvises før du kan gjøre nye endringer.{" "}
+                <Link href={`/godkjenning/${pending.iid}`}>Se endringen</Link>
+              </p>
+            </div>
+          </section>
+        ) : errorMessage || !data ? (
+          <section className="notice notice-error" role="alert">
+            <span className="notice-mark" aria-hidden="true">!</span>
+            <div>
+              <h2>Kunne ikke åpne skillen for redigering</h2>
+              <p>{errorMessage}</p>
+            </div>
+          </section>
+        ) : (
+          <SkillEditor
+            department={department}
+            skill={skill}
+            cancelHref={detailHref}
+            lastCommitId={data.lastCommitId}
+            initialTests={data.tests}
+            initial={{
+              description: data.skill.description,
+              version: data.skill.version ?? "",
+              compatibility: data.skill.compatibility ?? "",
+              content: data.skill.content,
+            }}
+          />
+        )}
+      </main>
+    </div>
   );
 }
