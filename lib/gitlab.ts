@@ -33,21 +33,50 @@ function getConfiguration() {
   return { url, projectId, token };
 }
 
-async function requestGitLab(
-  endpoint: string,
-  configuration = getConfiguration()
-): Promise<Response> {
-  const { url, token } = configuration;
-  let response: Response;
-
+async function requestGitLab(requestUrl: string, token: string): Promise<Response> {
   try {
-    response = await fetch(`${url}/api/v4${endpoint}`, {
+    return await fetch(requestUrl, {
       headers: { "PRIVATE-TOKEN": token },
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
     throw new Error("Fikk ikke kontakt med GitLab. Prøv igjen om litt.");
+  }
+}
+
+export async function gitlabProjectApiFetch(endpoint: string): Promise<Response> {
+  const configuration = getConfiguration();
+  const projectPath = `/projects/${encodeURIComponent(configuration.projectId)}`;
+  const requestUrl = `${configuration.url}/api/v4${projectPath}${endpoint}`;
+  console.info(`[GitLab] GET ${requestUrl}`);
+
+  let response: Response;
+  try {
+    response = await requestGitLab(requestUrl, configuration.token);
+  } catch (error) {
+    console.error(
+      `[GitLab] Request failed: ${error instanceof Error ? error.message : "Ukjent feil"}`
+    );
+    throw error;
+  }
+
+  console.info(`[GitLab] Status: ${response.status}`);
+
+  if (response.status >= 400) {
+    let responseBody: string;
+    try {
+      const bodyText = await response.clone().text();
+      try {
+        responseBody = JSON.stringify(JSON.parse(bodyText), null, 2);
+      } catch {
+        responseBody = bodyText;
+      }
+    } catch {
+      responseBody = "Kunne ikke lese svarinnholdet fra GitLab.";
+    }
+
+    console.error(`[GitLab] Response:\n${responseBody}`);
   }
 
   if (response.status === 401 || response.status === 403) {
@@ -63,13 +92,6 @@ async function requestGitLab(
   }
 
   return response;
-}
-
-export async function gitlabProjectApiFetch(endpoint: string): Promise<Response> {
-  const configuration = getConfiguration();
-  const projectPath = `/projects/${encodeURIComponent(configuration.projectId)}`;
-
-  return requestGitLab(`${projectPath}${endpoint}`, configuration);
 }
 
 export async function getProject(): Promise<GitLabProject> {
