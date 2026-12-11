@@ -29,7 +29,7 @@ export async function deleteSkillAction(
       typedName: text(formData, "confirmName"),
       understood: formData.get("understood") === "on",
       lastCommitId: text(formData, "lastCommitId"),
-    });
+    }, user);
     iid = await submitChange(change, user);
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Skillen ble ikke slettet. Prøv igjen." };

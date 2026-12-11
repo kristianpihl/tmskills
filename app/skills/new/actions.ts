@@ -66,7 +66,7 @@ export async function createSkillAction(
     }
 
     // Markdown bygges på serveren fra samme mal, slik at strukturen alltid blir lik.
-    const change = await prepareSkillCreate(draft.department, buildSkillMarkdown(draft), draft.tests);
+    const change = await prepareSkillCreate(draft.department, buildSkillMarkdown(draft), draft.tests, user);
     const iid = await submitChange(change, user);
     revalidatePath("/godkjenning");
     return { error: null, created: { iid } };

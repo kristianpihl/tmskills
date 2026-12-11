@@ -1,58 +1,51 @@
 import Link from "next/link";
-import { logout, requireUser } from "@/lib/auth";
-import { getDepartments } from "@/lib/skills";
+import { requireUser } from "@/lib/auth";
+import { departmentsUnder, organization } from "@/config/organization";
+import { personKey } from "@/lib/owners";
 import SkillWizard from "./skill-wizard";
+import AppHeader from "@/components/app-header";
 
 export const instant = false;
 
-export default async function NewSkillPage() {
+export default async function NewSkillPage({ searchParams }: PageProps<"/skills/new">) {
   const user = await requireUser();
+  const query = await searchParams;
 
-  let departments: string[] = [];
-  let errorMessage: string | null = null;
-  try {
-    departments = await getDepartments();
-  } catch (error) {
-    errorMessage =
-      error instanceof Error ? error.message : "Vi fikk ikke hentet avdelingene fra GitLab.";
-  }
+  const departments = departmentsUnder(organization).map((unit) => ({ id: unit.id, name: unit.name }));
+  const myKey = personKey(user.id);
+
+  // ?eier=@meg eller ?eier=<avdeling> forhåndsvelger hvem skillen skal tilhøre.
+  const requested = typeof query.eier === "string" ? decodeURIComponent(query.eier) : null;
+  const forcedOwner =
+    requested === myKey ? myKey : requested && departments.some((d) => d.id === requested) ? requested : null;
+
+  const backHref = forcedOwner && !forcedOwner.startsWith("@")
+    ? `/organisasjon/${encodeURIComponent(forcedOwner)}?vis=felles`
+    : "/mine-skills";
 
   return (
     <main className="page-wrap skills-page">
       <header className="page-heading">
         <div className="status-topbar">
-          <Link className="back-link" href="/skills">
-            <span aria-hidden="true">←</span> Til katalogen
+          <Link className="back-link" href={backHref}>
+            <span aria-hidden="true">←</span> Tilbake
           </Link>
-          <div className="status-session">
-            <span className="session-user">{user.name} <span>/ {user.role}</span></span>
-            <form action={logout}>
-              <button className="logout-button" type="submit">Logg ut</button>
-            </form>
-          </div>
+          <AppHeader user={user} />
         </div>
         <p className="eyebrow">TM SKILLS / NY SKILL</p>
         <h1>Lag en ny skill</h1>
         <p className="page-intro">
           Svar på spørsmålene steg for steg. Portalen setter sammen svarene til en skill med samme
-          oppsett som de andre, og du ser resultatet før den lagres i Innersource.
+          oppsett som de andre, og du ser resultatet før den sendes til godkjenning.
         </p>
       </header>
 
-      {errorMessage ? (
-        <section className="notice notice-error" role="alert">
-          <span className="notice-mark" aria-hidden="true">!</span>
-          <div>
-            <h2>Kunne ikke starte veiviseren</h2>
-            <p>{errorMessage}</p>
-          </div>
-        </section>
-      ) : (
-        <SkillWizard
-          departments={departments}
-          defaultDepartment={departments.includes(user.role) ? user.role : departments[0] ?? user.role}
-        />
-      )}
+      <SkillWizard
+        departments={departments}
+        defaultDepartment={departments.some((d) => d.id === user.role) ? user.role : departments[0].id}
+        personalKey={myKey}
+        forcedOwner={forcedOwner}
+      />
     </main>
   );
 }

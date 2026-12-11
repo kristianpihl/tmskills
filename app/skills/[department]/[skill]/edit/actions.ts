@@ -46,7 +46,7 @@ export async function saveSkill(
       content: text(formData, "content"),
       lastCommitId: text(formData, "lastCommitId"),
       tests,
-    });
+    }, user);
     if (change) iid = await submitChange(change, user);
   } catch (error) {
     return {

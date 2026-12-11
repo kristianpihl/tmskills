@@ -2,6 +2,7 @@ import "server-only";
 
 import { gitlabMessage, gitlabProjectApiFetch, gitlabProjectApiSend } from "@/lib/gitlab";
 import { getDefaultBranch, readRepositoryFile, type ChangeKind, type PreparedChange } from "@/lib/skills";
+import { ownerFolder, parseOwnerKey } from "@/lib/owners";
 import { TESTS_FILE, parseTests, type TestCase, type TestResult, type TestRun } from "@/lib/skill-tests";
 
 // Alle endringer fra portalen blir en merge request i GitLab, merket med en skjult markør i beskrivelsen.
@@ -285,7 +286,7 @@ export async function getChange(iid: number): Promise<ChangeDetail> {
   if (!summary) throw new Error("Denne merge requesten er ikke laget av portalen.");
 
   const sha = String(mr.sha ?? "");
-  const folder = `skills/${summary.meta.department}/${summary.meta.skill}`;
+  const folder = `${ownerFolder(parseOwnerKey(summary.meta.department))}/${summary.meta.skill}`;
   const readAt = summary.meta.kind === "slett" ? null : sha;
 
   const [files, notes, skillMarkdown, testsJson] = await Promise.all([

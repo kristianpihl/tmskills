@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser, login } from "@/lib/auth";
 import { users } from "@/config/users";
+import { departmentName } from "@/config/organization";
 
 export const instant = false;
 
@@ -13,7 +14,7 @@ export default async function LoginPage({
   const currentUser = await getCurrentUser();
 
   if (currentUser) {
-    redirect("/");
+    redirect("/organisasjon");
   }
 
   const { error } = await searchParams;
@@ -38,10 +39,16 @@ export default async function LoginPage({
           <label htmlFor="userId">Bruker</label>
           <select id="userId" name="userId" defaultValue="" required>
             <option value="" disabled>Velg bruker</option>
-            {users.map((user) => (
-              <option key={user.id} value={user.id}>
-                {user.name} / {user.role}
-              </option>
+            {Array.from(new Set(users.map((user) => user.role))).map((role) => (
+              <optgroup key={role} label={departmentName(role)}>
+                {users
+                  .filter((user) => user.role === role)
+                  .map((user) => (
+                    <option key={user.id} value={user.id}>
+                      {user.name}, {user.title}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
           <button className="primary-link login-submit" type="submit">

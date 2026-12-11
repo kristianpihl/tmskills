@@ -1,6 +1,6 @@
 import Link from "next/link";
 import SkillMarkdown from "@/components/skill-markdown";
-import { logout, requireUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import {
   KIND_LABEL,
   approvalBlocker,
@@ -11,6 +11,7 @@ import {
 } from "@/lib/approvals";
 import TestRunner from "./test-runner";
 import DecisionPanel from "./decision-panel";
+import AppHeader from "@/components/app-header";
 
 export const instant = false;
 
@@ -129,12 +130,7 @@ export default async function ChangePage({ params, searchParams }: PageProps<"/g
           <Link className="back-link" href="/godkjenning">
             <span aria-hidden="true">←</span> Til godkjenning
           </Link>
-          <div className="status-session">
-            <span className="session-user">{user.name} <span>/ {user.role}</span></span>
-            <form action={logout}>
-              <button className="logout-button" type="submit">Logg ut</button>
-            </form>
-          </div>
+          <AppHeader user={user} />
         </div>
         <p className="eyebrow">GODKJENNING / NR. {rawIid}</p>
         <h1>{change ? `${KIND_LABEL[change.meta.kind]}: ${change.meta.skill}` : "Endring"}</h1>

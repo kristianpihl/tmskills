@@ -10,6 +10,11 @@ export type Skill = {
   department: string;
   content: string;
   path: string;
+  /** Mappenavnet til skillen, brukt i lenker. */
+  slug: string;
+  /** Avdelingens id, eller «@» + personens id for personlige skills. */
+  ownerKey: string;
+  ownerKind: "avdeling" | "person";
   updatedAt?: string;
   updatedBy?: string;
   createdAt?: string;

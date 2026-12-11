@@ -6,6 +6,7 @@ import { useActionState, useEffect, useMemo, useRef, useState, type ReactNode } 
 import SkillMarkdown from "@/components/skill-markdown";
 import TestCasesEditor from "@/components/test-cases-editor";
 import { validateTests } from "@/lib/skill-tests";
+import { ownerFolder, parseOwnerKey } from "@/lib/owners";
 import {
   DESCRIPTION_MAX,
   SKILL_NAME_MAX,
@@ -22,7 +23,6 @@ import {
 import { createSkillAction, type CreateSkillState } from "./actions";
 
 const STORAGE_KEY = "tm-skills:ny-skill-utkast";
-const NEW_DEPARTMENT = "__ny__";
 
 type StepId = "grunnlag" | "formal" | "rolle" | "regler" | "innhold" | "prosess" | "kvalitet" | "eksempel" | "tester" | "oversikt";
 
@@ -89,16 +89,19 @@ function Question({
 export default function SkillWizard({
   departments,
   defaultDepartment,
+  personalKey,
+  forcedOwner,
 }: {
-  departments: string[];
+  departments: { id: string; name: string }[];
   defaultDepartment: string;
+  personalKey: string;
+  forcedOwner: string | null;
 }) {
   const router = useRouter();
-  const [draft, setDraft] = useState<SkillDraft>(() => emptyDraft(defaultDepartment));
+  const [draft, setDraft] = useState<SkillDraft>(() => emptyDraft(forcedOwner ?? personalKey));
   const [step, setStep] = useState(0);
   const [visited, setVisited] = useState(0);
   const [nameTouched, setNameTouched] = useState(false);
-  const [newDepartment, setNewDepartment] = useState(departments.length === 0);
   const [showErrors, setShowErrors] = useState(false);
   const [restored, setRestored] = useState(false);
   const [showRaw, setShowRaw] = useState(false);
@@ -120,11 +123,15 @@ export default function SkillWizard({
         );
         if (hasContent) {
           // eslint-disable-next-line react-hooks/set-state-in-effect -- engangs gjenoppretting fra localStorage
-          setDraft({ ...emptyDraft(defaultDepartment), ...stored.draft, tests: stored.draft.tests?.length ? stored.draft.tests : [{ prompt: "", expected: "" }] });
+          setDraft({
+            ...emptyDraft(forcedOwner ?? personalKey),
+            ...stored.draft,
+            department: forcedOwner ?? stored.draft.department ?? defaultDepartment,
+            tests: stored.draft.tests?.length ? stored.draft.tests : [{ prompt: "", expected: "" }],
+          });
           setStep(Math.min(stored.step ?? 0, STEPS.length - 1));
           setVisited(Math.min(stored.step ?? 0, STEPS.length - 1));
           setNameTouched(Boolean(stored.nameTouched));
-          setNewDepartment(Boolean(stored.newDepartment));
           setRestored(true);
         }
       }
@@ -132,13 +139,13 @@ export default function SkillWizard({
       window.localStorage.removeItem(STORAGE_KEY);
     }
     loadedRef.current = true;
-  }, [defaultDepartment]);
+  }, [defaultDepartment, forcedOwner, personalKey]);
 
   useEffect(() => {
     if (!loadedRef.current || state.created) return;
-    const stored: StoredDraft = { draft, step, nameTouched, newDepartment };
+    const stored: StoredDraft = { draft, step, nameTouched, newDepartment: false };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
-  }, [draft, step, nameTouched, newDepartment, state.created]);
+  }, [draft, step, nameTouched, state.created]);
 
   useEffect(() => {
     if (!state.created) return;
@@ -166,8 +173,8 @@ export default function SkillWizard({
         if (!draft.title.trim()) errors.push("Skriv en tittel.");
         if (!SKILL_NAME_PATTERN.test(draft.name) || draft.name.length > SKILL_NAME_MAX)
           errors.push("Det tekniske navnet kan bare ha små bokstaver, tall og bindestrek.");
-        if (!SKILL_NAME_PATTERN.test(draft.department))
-          errors.push("Avdelingen kan bare ha små bokstaver, tall og bindestrek.");
+        if (!draft.department.startsWith("@") && !departments.some((d) => d.id === draft.department))
+          errors.push("Velg hvem skillen skal tilhøre.");
         break;
       case "formal":
         if (!draft.whatItDoes.trim()) errors.push("Beskriv hva skillen gjør.");
@@ -227,9 +234,8 @@ export default function SkillWizard({
   function reset() {
     if (!window.confirm("Vil du slette utkastet og starte på nytt?")) return;
     window.localStorage.removeItem(STORAGE_KEY);
-    setDraft(emptyDraft(defaultDepartment));
+    setDraft(emptyDraft(forcedOwner ?? personalKey));
     setNameTouched(false);
-    setNewDepartment(departments.length === 0);
     setRestored(false);
     setVisited(0);
     goTo(0);
@@ -304,35 +310,48 @@ export default function SkillWizard({
                   placeholder="adr-skriving"
                 />
               </Question>
-              <Question id="department" label="Hvilken avdeling hører skillen til?" required>
-                <select
-                  id="department"
-                  value={newDepartment ? NEW_DEPARTMENT : draft.department}
-                  onChange={(e) => {
-                    if (e.target.value === NEW_DEPARTMENT) {
-                      setNewDepartment(true);
-                      update("department", "");
-                    } else {
-                      setNewDepartment(false);
-                      update("department", e.target.value);
-                    }
-                  }}
-                >
-                  {departments.map((department) => (
-                    <option key={department} value={department}>
-                      {department}
-                    </option>
-                  ))}
-                  <option value={NEW_DEPARTMENT}>Ny avdeling …</option>
-                </select>
-                {newDepartment && (
-                  <input
-                    aria-label="Navn på ny avdeling"
-                    className="wizard-mono"
+              <Question label="Hvem skal skillen tilhøre?" required>
+                <div className="owner-choice" role="radiogroup" aria-label="Hvem skal skillen tilhøre?">
+                  <label className={draft.department.startsWith("@") ? "owner-option selected" : "owner-option"}>
+                    <input
+                      type="radio"
+                      name="owner-type"
+                      checked={draft.department.startsWith("@")}
+                      onChange={() => update("department", personalKey)}
+                    />
+                    <span>
+                      <strong>Meg, som personlig skill</strong>
+                      <br />
+                      Vises under Mine skills. Bare du kan endre den.
+                    </span>
+                  </label>
+                  <label className={!draft.department.startsWith("@") ? "owner-option selected" : "owner-option"}>
+                    <input
+                      type="radio"
+                      name="owner-type"
+                      checked={!draft.department.startsWith("@")}
+                      onChange={() => update("department", defaultDepartment)}
+                    />
+                    <span>
+                      <strong>Avdelingen, som felles skill</strong>
+                      <br />
+                      Representerer hvordan hele avdelingen jobber. Alle kan foreslå endringer.
+                    </span>
+                  </label>
+                </div>
+                {!draft.department.startsWith("@") && (
+                  <select
+                    id="department"
+                    aria-label="Avdeling"
                     value={draft.department}
-                    onChange={(e) => update("department", slugify(e.target.value))}
-                    placeholder="for-eksempel-okonomi"
-                  />
+                    onChange={(e) => update("department", e.target.value)}
+                  >
+                    {departments.map((department) => (
+                      <option key={department.id} value={department.id}>
+                        {department.name}
+                      </option>
+                    ))}
+                  </select>
                 )}
               </Question>
             </>
@@ -748,7 +767,7 @@ export default function SkillWizard({
               )}
 
               <dl className="skill-detail-metadata">
-                <div><dt>Lagres som</dt><dd className="wizard-mono">skills/{draft.department}/{draft.name}/SKILL.md</dd></div>
+                <div><dt>Lagres som</dt><dd className="wizard-mono">{ownerFolder(parseOwnerKey(draft.department))}/{draft.name}/SKILL.md</dd></div>
                 <div><dt>Versjon</dt><dd>1.0.0</dd></div>
                 <div><dt>Verktøy</dt><dd>{draft.readOnly ? "Bare lesing" : "Lesing og skriving"}</dd></div>
               </dl>

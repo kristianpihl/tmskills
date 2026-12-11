@@ -1,11 +1,15 @@
 import Link from "next/link";
 import SkillMarkdown from "@/components/skill-markdown";
 import { getProject } from "@/lib/gitlab";
-import { getSkill, getSkillTests } from "@/lib/skills";
+import { canModify, getSkill, getSkillTests } from "@/lib/skills";
+import { parseOwnerKey } from "@/lib/owners";
+import { getPerson } from "@/config/people";
+import { departmentName } from "@/config/organization";
 import { findOpenChangeSafe, KIND_LABEL } from "@/lib/approvals";
 import type { TestCase } from "@/lib/skill-tests";
-import { logout, requireUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import CopyLinkButton from "./copy-link-button";
+import AppHeader from "@/components/app-header";
 
 export const instant = false;
 
@@ -21,7 +25,17 @@ export default async function SkillDetailPage({
   searchParams,
 }: PageProps<"/skills/[department]/[skill]">) {
   const user = await requireUser();
-  const { department, skill } = await params;
+  const rawParams = await params;
+  // Eiernøkkelen kan være «@person» og komme URL-kodet.
+  const department = decodeURIComponent(rawParams.department);
+  const skill = decodeURIComponent(rawParams.skill);
+  const owner = parseOwnerKey(department);
+  const mayModify = canModify(department, user);
+  const ownerPerson = owner.kind === "person" ? getPerson(owner.id) : null;
+  const backHref = ownerPerson
+    ? `/personer/${encodeURIComponent(ownerPerson.id)}`
+    : `/organisasjon/${encodeURIComponent(owner.id)}?vis=felles`;
+  const backLabel = ownerPerson ? ownerPerson.name : departmentName(owner.id);
   const query = await searchParams;
   const saved = query.lagret === "1";
   const unchanged = query.uendret === "1";
@@ -53,20 +67,19 @@ export default async function SkillDetailPage({
     <main className="page-wrap skills-page">
       <header className="page-heading">
         <div className="status-topbar">
-          <Link className="back-link" href="/skills">
-            <span aria-hidden="true">←</span> Til katalogen
+          <Link className="back-link" href={backHref}>
+            <span aria-hidden="true">←</span> {backLabel}
           </Link>
-          <div className="status-session">
-            <span className="session-user">{user.name} <span>/ {user.role}</span></span>
-            <form action={logout}>
-              <button className="logout-button" type="submit">Logg ut</button>
-            </form>
-          </div>
+          <AppHeader user={user} />
         </div>
 
         {detail ? (
           <>
-            <p className="eyebrow">{detail.department}</p>
+            <p className="eyebrow">
+              {owner.kind === "person"
+                ? `PERSONLIG SKILL / ${getPerson(owner.id)?.name ?? owner.id}`
+                : `FELLES SKILL / ${departmentName(owner.id)}`}
+            </p>
             <h1>{detail.name}</h1>
             <p className="page-intro">{detail.description}</p>
           </>
@@ -121,7 +134,7 @@ export default async function SkillDetailPage({
           )}
 
           <div className="skill-actions">
-            {pending ? (
+            {!mayModify ? null : pending ? (
               <Link className="primary-link" href={`/godkjenning/${pending.iid}`}>
                 Venter på godkjenning <span aria-hidden="true">→</span>
               </Link>
@@ -145,7 +158,7 @@ export default async function SkillDetailPage({
                 Åpne i Innersource <span aria-hidden="true">↗</span>
               </a>
             )}
-            {!pending && (
+            {!pending && mayModify && (
               <Link
                 className="danger-link"
                 href={`/skills/${encodeURIComponent(department)}/${encodeURIComponent(skill)}/delete`}

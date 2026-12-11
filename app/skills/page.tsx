@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { getDepartments, getSkillsByDepartment } from "@/lib/skills";
-import { logout, requireUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { listChanges } from "@/lib/approvals";
 import type { Skill } from "@/types/skill";
+import { skillHref } from "@/lib/owners";
+import AppHeader from "@/components/app-header";
 
 export const instant = false;
 
@@ -21,8 +23,7 @@ function formatUpdatedAt(value?: string) {
 }
 
 function getSkillHref(skill: Skill) {
-  const [, department, skillName] = skill.path.split("/");
-  return `/skills/${encodeURIComponent(department)}/${encodeURIComponent(skillName)}`;
+  return skillHref(skill.ownerKey, skill.slug);
 }
 
 function SkillCard({ skill }: { skill: Skill }) {
@@ -95,12 +96,7 @@ export default async function SkillsPage({ searchParams }: PageProps<"/skills">)
           <Link className="back-link" href="/">
             <span aria-hidden="true">←</span> Til forsiden
           </Link>
-          <div className="status-session">
-            <span className="session-user">{user.name} <span>/ {user.role}</span></span>
-            <form action={logout}>
-              <button className="logout-button" type="submit">Logg ut</button>
-            </form>
-          </div>
+          <AppHeader user={user} />
         </div>
         <p className="eyebrow">TM SKILLS / KUNNSKAP</p>
         <h1>Skill-katalog</h1>

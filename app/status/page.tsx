@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getProject } from "@/lib/gitlab";
-import { logout, requireUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
+import AppHeader from "@/components/app-header";
 
 export const instant = false;
 
@@ -35,12 +36,7 @@ export default async function StatusPage() {
           <Link className="back-link" href="/">
             <span aria-hidden="true">←</span> Til forsiden
           </Link>
-          <div className="status-session">
-            <span className="session-user">{user.name} <span>/ {user.role}</span></span>
-            <form action={logout}>
-              <button className="logout-button" type="submit">Logg ut</button>
-            </form>
-          </div>
+          <AppHeader user={user} />
         </div>
         <p className="eyebrow">TM SKILLS / PROSJEKT</p>
         <h1>Prosjektstatus</h1>

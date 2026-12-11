@@ -1,12 +1,19 @@
-export const users = [
-  { id: "kristian-pihl-gravdal", name: "Kristian Pihl Gravdal", role: "arkitektur" },
-  { id: "kari-hansen", name: "Kari Hansen", role: "produktledelse" },
-  { id: "ole-olsen", name: "Ole Olsen", role: "data-ai" },
-  { id: "anna-nilsen", name: "Anna Nilsen", role: "sikkerhet" },
-  { id: "lars-johansen", name: "Lars Johansen", role: "teamledelse" },
-] as const;
+import { people } from "@/config/people";
 
-export type PortalUser = (typeof users)[number];
+// Innloggede brukere er personene i organisasjonen. role er avdelingen personen tilhører.
+export type PortalUser = {
+  id: string;
+  name: string;
+  role: string;
+  title: string;
+};
+
+export const users: PortalUser[] = people.map((person) => ({
+  id: person.id,
+  name: person.name,
+  role: person.department,
+  title: person.title,
+}));
 
 export function getUserById(id: string): PortalUser | null {
   return users.find((user) => user.id === id) ?? null;

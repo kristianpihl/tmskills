@@ -5,6 +5,8 @@ import { getProject, gitlabProjectApiFetch } from "@/lib/gitlab";
 import { TESTS_FILE, parseTests, serializeTests, validateTests, type TestCase } from "@/lib/skill-tests";
 import type { Skill, SkillForEdit, SkillUpdate } from "@/types/skill";
 import { DESCRIPTION_MAX, SKILL_NAME_MAX, SKILL_NAME_PATTERN } from "@/lib/skill-template";
+import { ownerFolder, ownerFromPath, ownerKey, parseOwnerKey, PERSON_ROOT, type Owner } from "@/lib/owners";
+import { getPerson } from "@/config/people";
 
 const FRONTMATTER_PATTERN = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 
@@ -95,6 +97,37 @@ async function listRepositoryTree(
   return entries;
 }
 
+/** Avdelingen skillen hører til. For personlige skills er det avdelingen til personen. */
+function departmentOfPath(path: string, fromFrontmatter?: string): string {
+  const owner = ownerFromPath(path);
+  if (owner.kind === "person") return getPerson(owner.id)?.department ?? owner.id;
+  return fromFrontmatter ?? owner.id;
+}
+
+type ResolvedOwner = { owner: Owner; key: string; folder: string };
+
+/** Tolker eiernøkkelen fra lenken (avdeling eller «@person») og finner mappen i repoet. */
+export function resolveOwner(raw: string): ResolvedOwner {
+  const owner = parseOwnerKey(raw);
+  validatePathSegment(owner.id, owner.kind === "person" ? "Personen" : "Avdelingen");
+  if (owner.kind === "person" && !getPerson(owner.id)) {
+    throw new Error("Fant ikke personen.");
+  }
+  return { owner, key: ownerKey(owner), folder: ownerFolder(owner) };
+}
+
+/** Personlige skills kan bare endres av personen selv. Felles skills kan alle sende endringer til. */
+export function canModify(rawOwner: string, user: { id: string }): boolean {
+  const owner = parseOwnerKey(rawOwner);
+  return owner.kind === "avdeling" || owner.id === user.id;
+}
+
+function assertCanModify(rawOwner: string, user: { id: string }) {
+  if (!canModify(rawOwner, user)) {
+    throw new Error("Dette er en personlig skill. Bare eieren kan endre eller slette den.");
+  }
+}
+
 function parseSkill(markdown: string, path: string): Skill {
   const frontmatterMatch = markdown.match(FRONTMATTER_PATTERN);
 
@@ -153,9 +186,12 @@ function parseSkill(markdown: string, path: string): Skill {
     compatibility: optionalText("compatibility"),
     allowedTools: optionalList("allowed-tools"),
     author: optionalText("author"),
-    department: optionalText("department") ?? path.split("/")[1],
+    department: departmentOfPath(path, optionalText("department")),
     content: markdown.slice(frontmatterMatch[0].length).replace(/^\r?\n/, ""),
     path,
+    slug: path.split("/")[2] ?? "",
+    ownerKey: ownerKey(ownerFromPath(path)),
+    ownerKind: ownerFromPath(path).kind,
   };
 }
 
@@ -291,13 +327,22 @@ export async function getDepartments(): Promise<string[]> {
     .sort((left, right) => left.localeCompare(right, "nb"));
 }
 
-export async function getSkillsByDepartment(
-  department: string
-): Promise<Skill[]> {
-  const departmentName = validatePathSegment(department, "Avdelingen");
+export async function getSkillsByDepartment(department: string): Promise<Skill[]> {
+  return getSkillsByOwner(department);
+}
+
+/** Alle skills til en eier (avdeling eller «@person»). Tom liste hvis mappen ikke finnes. */
+export async function getSkillsByOwner(rawOwner: string): Promise<Skill[]> {
+  const { folder } = resolveOwner(rawOwner);
   const ref = await getDefaultBranch();
-  const departmentPath = `skills/${departmentName}`;
-  const entries = await listRepositoryTree(departmentPath, ref, true);
+  const departmentPath = folder;
+  let entries: RepositoryTreeEntry[];
+  try {
+    entries = await listRepositoryTree(departmentPath, ref, true);
+  } catch (error) {
+    if (error instanceof Error && error.message === "Fant ikke den forespurte ressursen i GitLab.") return [];
+    throw error;
+  }
   const skillPaths = entries
     .filter((entry) => {
       if (entry.type !== "blob" || entry.name !== "SKILL.md") return false;
@@ -315,21 +360,21 @@ export async function getSkill(
   department: string,
   skillName: string
 ): Promise<Skill> {
-  const departmentName = validatePathSegment(department, "Avdelingen");
+  const { folder: ownerDir } = resolveOwner(department);
   const name = validatePathSegment(skillName, "Ferdighetsnavnet");
   const ref = await getDefaultBranch();
 
-  return getSkillAtPath(`skills/${departmentName}/${name}/SKILL.md`, ref);
+  return getSkillAtPath(`${ownerDir}/${name}/SKILL.md`, ref);
 }
 
 export async function getSkillForEdit(
   department: string,
   skillName: string
 ): Promise<SkillForEdit> {
-  const departmentName = validatePathSegment(department, "Avdelingen");
+  const { folder: ownerDir } = resolveOwner(department);
   const name = validatePathSegment(skillName, "Ferdighetsnavnet");
   const ref = await getDefaultBranch();
-  const path = `skills/${departmentName}/${name}/SKILL.md`;
+  const path = `${ownerDir}/${name}/SKILL.md`;
   const [{ markdown, lastCommitId }, tests] = await Promise.all([
     readSkillFile(path, ref),
     readTests(skillFolderOf(path), ref),
@@ -359,10 +404,10 @@ async function readTests(folder: string, ref: string): Promise<TestCase[]> {
 }
 
 export async function getSkillTests(department: string, skillName: string): Promise<TestCase[]> {
-  const departmentName = validatePathSegment(department, "Avdelingen");
+  const { folder: ownerDir } = resolveOwner(department);
   const name = validatePathSegment(skillName, "Ferdighetsnavnet");
   const ref = await getDefaultBranch();
-  return readTests(`skills/${departmentName}/${name}`, ref);
+  return readTests(`${ownerDir}/${name}`, ref);
 }
 
 export type FileAction = {
@@ -424,9 +469,11 @@ async function readTestsFileState(
 export async function prepareSkillUpdate(
   department: string,
   skillName: string,
-  update: SkillUpdate
+  update: SkillUpdate,
+  user: { id: string }
 ): Promise<PreparedChange | null> {
-  const departmentName = validatePathSegment(department, "Avdelingen");
+  const { folder: ownerDir, key: departmentName } = resolveOwner(department);
+  assertCanModify(departmentName, user);
   const name = validatePathSegment(skillName, "Ferdighetsnavnet");
 
   const description = update.description.replace(/\r\n/g, "\n").trim();
@@ -444,7 +491,7 @@ export async function prepareSkillUpdate(
   }
 
   const ref = await getDefaultBranch();
-  const folder = `skills/${departmentName}/${name}`;
+  const folder = `${ownerDir}/${name}`;
   const path = `${folder}/SKILL.md`;
   const [current, testsFile] = await Promise.all([readSkillFile(path, ref), readTestsFileState(folder, ref)]);
 
@@ -492,6 +539,17 @@ export async function prepareSkillUpdate(
 }
 
 /** Finnes det allerede en skill med dette navnet, i en hvilken som helst avdeling? */
+/** Finnes det en mappe med dette navnet direkte under mappen? */
+async function findInFolder(folder: string, name: string, ref: string): Promise<string | null> {
+  try {
+    const entries = await listRepositoryTree(folder, ref);
+    return entries.some((entry) => entry.type === "tree" && entry.name === name) ? `${folder}/${name}` : null;
+  } catch (error) {
+    if (error instanceof Error && error.message === "Fant ikke den forespurte ressursen i GitLab.") return null;
+    throw error;
+  }
+}
+
 async function findExistingSkill(name: string, ref: string): Promise<string | null> {
   let entries: RepositoryTreeEntry[];
   try {
@@ -512,12 +570,17 @@ async function findExistingSkill(name: string, ref: string): Promise<string | nu
 export async function prepareSkillCreate(
   department: string,
   markdown: string,
-  tests: TestCase[]
+  tests: TestCase[],
+  user: { id: string }
 ): Promise<PreparedChange> {
-  const departmentName = department.trim();
-  if (!SKILL_NAME_PATTERN.test(departmentName) || departmentName.length > SKILL_NAME_MAX) {
-    throw new Error("Avdelingen kan bare inneholde små bokstaver, tall og bindestrek.");
+  const owner = parseOwnerKey(department.trim());
+  if (!SKILL_NAME_PATTERN.test(owner.id) || owner.id.length > SKILL_NAME_MAX) {
+    throw new Error(
+      owner.kind === "person" ? "Ugyldig person." : "Avdelingen kan bare inneholde små bokstaver, tall og bindestrek."
+    );
   }
+  const { folder: ownerDir, key: departmentName } = resolveOwner(department.trim());
+  assertCanModify(departmentName, user);
 
   const content = markdown.replace(/\r\n/g, "\n");
   const frontmatterMatch = content.match(FRONTMATTER_PATTERN);
@@ -546,12 +609,14 @@ export async function prepareSkillCreate(
   if (testError) throw new Error(testError);
 
   const ref = await getDefaultBranch();
-  const existing = await findExistingSkill(name, ref);
+  // Felles skills må ha unike navn på tvers av avdelinger. Personlige skills må være unike for personen.
+  const existing =
+    owner.kind === "person" ? await findInFolder(ownerDir, name, ref) : await findExistingSkill(name, ref);
   if (existing) {
     throw new Error(`Det finnes allerede en skill som heter «${name}» (${existing}). Velg et annet navn.`);
   }
 
-  const folder = `skills/${departmentName}/${name}`;
+  const folder = `${ownerDir}/${name}`;
   return {
     kind: "opprett",
     department: departmentName,
@@ -579,10 +644,10 @@ async function listSkillFiles(folder: string, ref: string): Promise<string[]> {
 
 /** Alt som trengs for å vise hva som blir slettet: skillen, alle filene i mappen og versjonen. */
 export async function getSkillForDelete(department: string, skillName: string): Promise<SkillForDelete> {
-  const departmentName = validatePathSegment(department, "Avdelingen");
+  const { folder: ownerDir } = resolveOwner(department);
   const name = validatePathSegment(skillName, "Ferdighetsnavnet");
   const ref = await getDefaultBranch();
-  const path = `skills/${departmentName}/${name}/SKILL.md`;
+  const path = `${ownerDir}/${name}/SKILL.md`;
 
   const [skill, file, files] = await Promise.all([
     getSkillAtPath(path, ref),
@@ -596,9 +661,11 @@ export async function getSkillForDelete(department: string, skillName: string): 
 export async function prepareSkillDelete(
   department: string,
   skillName: string,
-  confirmation: { typedName: string; understood: boolean; lastCommitId: string }
+  confirmation: { typedName: string; understood: boolean; lastCommitId: string },
+  user: { id: string }
 ): Promise<PreparedChange> {
-  const departmentName = validatePathSegment(department, "Avdelingen");
+  const { folder: ownerDir, key: departmentName } = resolveOwner(department);
+  assertCanModify(departmentName, user);
   const name = validatePathSegment(skillName, "Ferdighetsnavnet");
 
   // Sperrene sjekkes også på serveren, så de ikke kan omgås i nettleseren.
@@ -613,7 +680,7 @@ export async function prepareSkillDelete(
   }
 
   const ref = await getDefaultBranch();
-  const path = `skills/${departmentName}/${name}/SKILL.md`;
+  const path = `${ownerDir}/${name}/SKILL.md`;
   const current = await readSkillFile(path, ref);
 
   if (current.lastCommitId !== confirmation.lastCommitId) {
@@ -635,4 +702,39 @@ export async function prepareSkillDelete(
         : { action: "delete", file_path: filePath }
     ),
   };
+}
+
+export type PersonSkillStats = { count: number; updatedAt?: string };
+
+/** Antall personlige skills og siste endring per person, hentet med få kall mot GitLab. */
+export async function getPeopleSkillStats(personIds: string[]): Promise<Record<string, PersonSkillStats>> {
+  const ref = await getDefaultBranch();
+  let entries: RepositoryTreeEntry[] = [];
+  try {
+    entries = await listRepositoryTree(PERSON_ROOT, ref, true);
+  } catch (error) {
+    if (!(error instanceof Error && error.message === "Fant ikke den forespurte ressursen i GitLab.")) throw error;
+  }
+
+  const counts: Record<string, number> = {};
+  for (const entry of entries) {
+    const parts = entry.path.split("/");
+    if (entry.type === "blob" && parts.length === 4 && parts[3] === "SKILL.md") {
+      counts[parts[1]] = (counts[parts[1]] ?? 0) + 1;
+    }
+  }
+
+  const stats: Record<string, PersonSkillStats> = {};
+  await Promise.all(
+    personIds.map(async (id) => {
+      const count = counts[id] ?? 0;
+      if (count === 0) {
+        stats[id] = { count };
+        return;
+      }
+      const history = await getSkillHistory(`${PERSON_ROOT}/${id}`, ref);
+      stats[id] = { count, updatedAt: history.updatedAt };
+    })
+  );
+  return stats;
 }

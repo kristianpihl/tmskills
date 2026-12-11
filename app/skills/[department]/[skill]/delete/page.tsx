@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { logout, requireUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { findOpenChangeSafe } from "@/lib/approvals";
-import { getSkillForDelete, type SkillForDelete } from "@/lib/skills";
+import { canModify, getSkillForDelete, type SkillForDelete } from "@/lib/skills";
 import DeleteForm from "./delete-form";
+import AppHeader from "@/components/app-header";
 
 export const instant = false;
 
@@ -17,7 +18,11 @@ export default async function DeleteSkillPage({
   params,
 }: PageProps<"/skills/[department]/[skill]/delete">) {
   const user = await requireUser();
-  const { department, skill } = await params;
+  const rawParams = await params;
+  // Eiernøkkelen kan være «@person» og komme URL-kodet.
+  const department = decodeURIComponent(rawParams.department);
+  const skill = decodeURIComponent(rawParams.skill);
+  const mayModify = canModify(department, user);
   const detailHref = `/skills/${encodeURIComponent(department)}/${encodeURIComponent(skill)}`;
 
   let data: SkillForDelete | null = null;
@@ -42,12 +47,7 @@ export default async function DeleteSkillPage({
           <Link className="back-link" href={detailHref}>
             <span aria-hidden="true">←</span> Tilbake til skillen
           </Link>
-          <div className="status-session">
-            <span className="session-user">{user.name} <span>/ {user.role}</span></span>
-            <form action={logout}>
-              <button className="logout-button" type="submit">Logg ut</button>
-            </form>
-          </div>
+          <AppHeader user={user} />
         </div>
         <p className="eyebrow">{department} / SLETT</p>
         <h1>Slette {data?.skill.name ?? skill}?</h1>
@@ -56,7 +56,15 @@ export default async function DeleteSkillPage({
         </p>
       </header>
 
-      {pending ? (
+      {!mayModify ? (
+        <section className="notice notice-error" role="alert">
+          <span className="notice-mark" aria-hidden="true">!</span>
+          <div>
+            <h2>Dette er en personlig skill</h2>
+            <p>Bare eieren kan endre eller slette den. Du kan laste den ned og lage din egen variant.</p>
+          </div>
+        </section>
+      ) : pending ? (
         <section className="notice" role="status">
           <span className="notice-mark" aria-hidden="true">i</span>
           <div>

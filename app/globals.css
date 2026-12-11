@@ -2378,3 +2378,541 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+/* Toppmeny */
+.app-nav {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  justify-content: flex-end;
+}
+
+.app-nav form {
+  display: contents;
+}
+
+.app-nav-link {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.app-nav-link:hover {
+  color: var(--accent-dark);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.app-nav-mine {
+  align-items: center;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--accent-dark);
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 8px;
+  padding: 4px 14px 4px 4px;
+  text-decoration: none;
+}
+
+.app-nav-mine:hover {
+  border-color: var(--accent-dark);
+}
+
+/* Avatarer med initialer (ingen bilder) */
+.avatar {
+  align-items: center;
+  border-radius: 50%;
+  color: var(--foreground);
+  display: inline-flex;
+  flex: none;
+  font-weight: 500;
+  justify-content: center;
+  letter-spacing: 0.02em;
+}
+
+.avatar-small {
+  font-size: 11px;
+  font-weight: 650;
+  height: 28px;
+  width: 28px;
+}
+
+.avatar-large {
+  font-size: 26px;
+  height: 72px;
+  width: 72px;
+}
+
+.avatar-hero {
+  font-size: 34px;
+  height: 96px;
+  width: 96px;
+}
+
+/* Brødsmuler */
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 6px;
+  list-style: none;
+  margin: 28px 0 18px;
+  padding: 0;
+}
+
+.breadcrumbs li {
+  align-items: center;
+  color: var(--ink-muted);
+  display: inline-flex;
+  gap: 6px;
+}
+
+.breadcrumbs li + li::before {
+  content: "/";
+  color: #a7b3ad;
+}
+
+.breadcrumbs a {
+  color: var(--accent-dark);
+  text-underline-offset: 3px;
+}
+
+.breadcrumbs [aria-current] {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+/* Enheter i organisasjonen */
+.unit-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.unit-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: grid;
+  gap: 8px;
+  padding: 22px;
+  text-decoration: none;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+
+.unit-card:hover {
+  border-color: var(--accent-dark);
+  transform: translateY(-2px);
+}
+
+.unit-card-kind {
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.unit-card-name {
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.unit-card-description {
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.unit-card-meta {
+  align-items: center;
+  color: var(--accent-dark);
+  display: flex;
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 6px;
+}
+
+.unit-card-arrow {
+  margin-left: auto;
+}
+
+.unit-tabs {
+  align-items: stretch;
+  background: #fafbf9;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: flex;
+  overflow: hidden;
+}
+
+.unit-tabs-label {
+  align-items: center;
+  color: var(--ink-muted);
+  display: inline-flex;
+  font-size: 13px;
+  font-style: italic;
+  padding: 0 22px;
+}
+
+.unit-tab {
+  align-items: center;
+  border-left: 1px solid var(--line);
+  color: var(--foreground);
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 10px;
+  letter-spacing: 0.08em;
+  padding: 18px 26px;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.unit-tab span {
+  background: #edf2e8;
+  border-radius: 999px;
+  font-size: 11px;
+  letter-spacing: 0;
+  padding: 2px 8px;
+}
+
+.unit-tab.active {
+  background: var(--accent-dark);
+  color: #fff;
+}
+
+.unit-tab.active span {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Personer */
+.people {
+  display: grid;
+  gap: 16px;
+}
+
+.people-search {
+  align-items: center;
+  background: #f6f8fd;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: flex;
+  gap: 12px;
+  padding: 0 18px;
+}
+
+.people-search-icon {
+  color: var(--accent-dark);
+  flex: none;
+  height: 22px;
+  width: 22px;
+}
+
+.people-search input {
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+  padding: 18px 0;
+  width: 100%;
+}
+
+.people-search:focus-within {
+  border-color: var(--accent-dark);
+  outline: 2px solid var(--accent);
+}
+
+.people-count {
+  font-size: 14px;
+  margin: 0;
+}
+
+.people-count em {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 20px;
+  font-style: italic;
+  font-weight: 500;
+}
+
+.people-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.person-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.person-card-body {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 18px 18px 16px;
+}
+
+.person-card-copy h3 {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 16px;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+
+.person-card-copy h3 a {
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.person-card-copy h3 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.person-me {
+  background: var(--accent);
+  border-radius: 999px;
+  color: var(--accent-dark);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+}
+
+.person-title,
+.person-department {
+  color: var(--ink-muted);
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+
+.person-department {
+  margin-top: -8px;
+}
+
+.person-updated {
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.person-updated strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.person-card-footer {
+  align-items: center;
+  background: #fafbf9;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 14px 10px 18px;
+}
+
+.person-count {
+  color: var(--accent-dark);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.person-button {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  text-decoration: none;
+}
+
+.person-button:hover {
+  border-color: var(--accent-dark);
+}
+
+.person-hero {
+  align-items: center;
+  display: flex;
+  gap: 24px;
+}
+
+.person-hero .page-intro {
+  margin: 8px 0 0;
+}
+
+/* Skillkort */
+.skill-card-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+}
+
+.skill-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: grid;
+  gap: 14px;
+  grid-template-rows: 1fr auto auto;
+  padding: 20px;
+}
+
+.skill-card-kind {
+  color: var(--ink-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  margin: 0 0 6px;
+  text-transform: uppercase;
+}
+
+.skill-card h3 {
+  font-size: 17px;
+  margin: 0 0 8px;
+}
+
+.skill-card h3 a {
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.skill-card-description {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  color: #40524b;
+  display: -webkit-box;
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 0;
+  overflow: hidden;
+}
+
+.skill-card-meta {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.skill-card-meta dt {
+  color: var(--ink-muted);
+  font-size: 10px;
+  margin-bottom: 2px;
+}
+
+.skill-card-meta dd {
+  font-size: 12px;
+  font-weight: 550;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.section-heading-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.section-heading-row .editor-help {
+  font-size: 13px;
+  max-width: 620px;
+}
+
+.section-actions {
+  margin: 0;
+}
+
+.empty-state {
+  background: #fff;
+  border: 1px dashed #b9c6bf;
+  border-radius: 8px;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 32px;
+}
+
+.empty-state h2 {
+  font-size: 20px;
+  margin: 0;
+}
+
+.empty-state p {
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0 0 8px;
+  max-width: 620px;
+}
+
+/* Veiviser: hvem eier skillen */
+.owner-choice {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.owner-option {
+  align-items: start;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  font-size: 13px;
+  gap: 12px;
+  line-height: 1.5;
+  padding: 14px 16px;
+}
+
+.owner-option.selected {
+  background: #f4f9ec;
+  border-color: var(--accent-dark);
+}
+
+.owner-option input {
+  accent-color: var(--accent-dark);
+  margin-top: 3px;
+}
+
+@media (max-width: 900px) {
+  .status-topbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .app-nav {
+    justify-content: flex-start;
+  }
+
+  .unit-tabs {
+    flex-wrap: wrap;
+  }
+
+  .unit-tabs-label {
+    padding: 12px 18px;
+    width: 100%;
+  }
+}
+
+.status-topbar {
+  flex-wrap: wrap;
+  gap: 14px 24px;
+}

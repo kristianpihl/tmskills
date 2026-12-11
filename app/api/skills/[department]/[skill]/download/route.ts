@@ -8,7 +8,10 @@ type DownloadContext = {
 
 export async function GET(_request: Request, { params }: DownloadContext) {
   await requireUser();
-  const { department, skill } = await params;
+  const rawParams = await params;
+  // Eiernøkkelen kan være «@person» og komme URL-kodet.
+  const department = decodeURIComponent(rawParams.department);
+  const skill = decodeURIComponent(rawParams.skill);
 
   try {
     const [skillDetails, project] = await Promise.all([

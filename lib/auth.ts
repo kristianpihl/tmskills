@@ -42,7 +42,7 @@ export async function login(formData: FormData) {
     maxAge: 60 * 60 * 24 * 7,
   });
 
-  redirect("/");
+  redirect("/organisasjon");
 }
 
 export async function logout() {

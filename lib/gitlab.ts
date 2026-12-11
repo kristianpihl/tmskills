@@ -76,7 +76,8 @@ export async function gitlabProjectApiFetch(endpoint: string): Promise<Response>
       responseBody = "Kunne ikke lese svarinnholdet fra GitLab.";
     }
 
-    console.error(`[GitLab] Response:\n${responseBody}`);
+    // 404 er ofte forventet (for eksempel en mappe som ikke finnes ennå), så den logges ikke som feil.
+    (response.status === 404 ? console.info : console.error)(`[GitLab] Response:\n${responseBody}`);
   }
 
   if (response.status === 401 || response.status === 403) {
