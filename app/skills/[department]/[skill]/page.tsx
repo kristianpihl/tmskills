@@ -23,6 +23,7 @@ export default async function SkillDetailPage({
   const query = await searchParams;
   const saved = query.lagret === "1";
   const unchanged = query.uendret === "1";
+  const created = query.opprettet === "1";
   let detail;
   let project;
   let errorMessage: string | null = null;
@@ -82,15 +83,19 @@ export default async function SkillDetailPage({
         </section>
       ) : detail && project ? (
         <>
-          {(saved || unchanged) && (
+          {(saved || unchanged || created) && (
             <section className="notice notice-success" role="status">
               <span className="notice-mark" aria-hidden="true">✓</span>
               <div>
-                <h2>{saved ? "Endringene er lagret" : "Ingen endringer å lagre"}</h2>
+                <h2>
+                  {created ? "Skillen er opprettet" : saved ? "Endringene er lagret" : "Ingen endringer å lagre"}
+                </h2>
                 <p>
-                  {saved
-                    ? "Skillen er oppdatert i Innersource."
-                    : "Innholdet var det samme som før, så ingenting ble endret i Innersource."}
+                  {created
+                    ? "Skillen ligger nå i Innersource. Bruk Rediger hvis du vil finpusse teksten."
+                    : saved
+                      ? "Skillen er oppdatert i Innersource."
+                      : "Innholdet var det samme som før, så ingenting ble endret i Innersource."}
                 </p>
               </div>
             </section>

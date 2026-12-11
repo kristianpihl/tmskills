@@ -3,6 +3,7 @@ import "server-only";
 import { isScalar, parseDocument, type Document } from "yaml";
 import { getProject, gitlabProjectApiFetch, gitlabProjectApiPost } from "@/lib/gitlab";
 import type { Skill, SkillForEdit, SkillUpdate } from "@/types/skill";
+import { DESCRIPTION_MAX, SKILL_NAME_MAX, SKILL_NAME_PATTERN } from "@/lib/skill-template";
 
 const FRONTMATTER_PATTERN = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 
@@ -442,5 +443,86 @@ export async function updateSkill(
     message
       ? `GitLab kunne ikke lagre endringen: ${message}`
       : "GitLab kunne ikke lagre endringen. Prøv igjen senere."
+  );
+}
+/** Finnes det allerede en skill med dette navnet, i en hvilken som helst avdeling? */
+async function findExistingSkill(name: string, ref: string): Promise<string | null> {
+  let entries: RepositoryTreeEntry[];
+  try {
+    entries = await listRepositoryTree("skills", ref, true);
+  } catch (error) {
+    if (error instanceof Error && error.message === "Fant ikke den forespurte ressursen i GitLab.") {
+      return null;
+    }
+    throw error;
+  }
+
+  const match = entries.find(
+    (entry) => entry.type === "tree" && entry.name === name && entry.path.split("/").length === 3
+  );
+  return match ? match.path : null;
+}
+
+export async function createSkill(
+  department: string,
+  markdown: string,
+  user: { name: string; role: string }
+): Promise<{ department: string; name: string }> {
+  const departmentName = department.trim();
+  if (!SKILL_NAME_PATTERN.test(departmentName) || departmentName.length > SKILL_NAME_MAX) {
+    throw new Error("Avdelingen kan bare inneholde små bokstaver, tall og bindestrek.");
+  }
+
+  const content = markdown.replace(/\r\n/g, "\n");
+  const frontmatterMatch = content.match(FRONTMATTER_PATTERN);
+  if (!frontmatterMatch) throw new Error("Skillen mangler frontmatter.");
+
+  const document = parseDocument(frontmatterMatch[1], { uniqueKeys: true });
+  if (document.errors.length > 0) throw new Error("Frontmatter i skillen er ugyldig.");
+
+  const data = document.toJSON() as Record<string, unknown>;
+  const name = typeof data.name === "string" ? data.name.trim() : "";
+  const description = typeof data.description === "string" ? data.description.trim() : "";
+
+  if (!SKILL_NAME_PATTERN.test(name) || name.length > SKILL_NAME_MAX) {
+    throw new Error(
+      `Navnet må være små bokstaver, tall og bindestrek, maks ${SKILL_NAME_MAX} tegn (for eksempel «adr-skriving»).`
+    );
+  }
+  if (!description) throw new Error("Skillen mangler beskrivelse.");
+  if (description.length > DESCRIPTION_MAX) {
+    throw new Error(`Beskrivelsen er lengre enn ${DESCRIPTION_MAX} tegn.`);
+  }
+  if (!content.slice(frontmatterMatch[0].length).trim()) {
+    throw new Error("Skillen mangler instruksjoner.");
+  }
+
+  const ref = await getDefaultBranch();
+  const existing = await findExistingSkill(name, ref);
+  if (existing) {
+    throw new Error(`Det finnes allerede en skill som heter «${name}» (${existing}). Velg et annet navn.`);
+  }
+
+  const path = `skills/${departmentName}/${name}/SKILL.md`;
+  const result = await gitlabProjectApiPost("/repository/commits", {
+    branch: ref,
+    commit_message: `Ny skill: ${name} (${user.name}, ${user.role})`,
+    author_name: user.name,
+    actions: [{ action: "create", file_path: path, content }],
+  });
+
+  if (result.status === 201) return { department: departmentName, name };
+
+  const message = gitlabMessage(result.data);
+  if (result.status === 400 && /already exists/i.test(message)) {
+    throw new Error(`Det finnes allerede en skill på «${path}». Velg et annet navn.`);
+  }
+  if (result.status === 401 || result.status === 403) {
+    throw new Error(
+      "GitLab tillot ikke opprettelsen. Tokenet må ha rettighet til å lage commits (Commit: Create og Code: Push)."
+    );
+  }
+  throw new Error(
+    message ? `GitLab kunne ikke opprette skillen: ${message}` : "GitLab kunne ikke opprette skillen. Prøv igjen senere."
   );
 }

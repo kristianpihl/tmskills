@@ -99,6 +99,11 @@ export default async function SkillsPage() {
         <p className="eyebrow">TM SKILLS / KUNNSKAP</p>
         <h1>Skill-katalog</h1>
         <p className="page-intro">Skills fra alle avdelinger, hentet direkte fra GitLab.</p>
+        <div className="skill-actions catalog-actions">
+          <Link className="primary-link" href="/skills/new">
+            Lag ny skill <span aria-hidden="true">+</span>
+          </Link>
+        </div>
       </header>
 
       {errorMessage ? (
