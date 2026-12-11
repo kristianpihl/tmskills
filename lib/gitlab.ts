@@ -103,3 +103,54 @@ export async function getProject(): Promise<GitLabProject> {
     throw new Error("GitLab sendte et uventet svar. Prøv igjen senere.");
   }
 }
+
+export type GitLabWriteResult = {
+  status: number;
+  data: unknown;
+};
+
+/**
+ * Sender en skriveforespørsel (POST) til prosjektet. Kaster bare ved nettverksfeil;
+ * statuskoder som 400 og 403 returneres slik at kalleren kan gi en presis melding.
+ */
+export async function gitlabProjectApiPost(
+  endpoint: string,
+  body: unknown
+): Promise<GitLabWriteResult> {
+  const configuration = getConfiguration();
+  const projectPath = `/projects/${encodeURIComponent(configuration.projectId)}`;
+  const requestUrl = `${configuration.url}/api/v4${projectPath}${endpoint}`;
+  console.info(`[GitLab] POST ${requestUrl}`);
+
+  let response: Response;
+  try {
+    response = await fetch(requestUrl, {
+      method: "POST",
+      headers: {
+        "PRIVATE-TOKEN": configuration.token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    throw new Error("Fikk ikke kontakt med GitLab. Endringen er ikke lagret.");
+  }
+
+  console.info(`[GitLab] Status: ${response.status}`);
+
+  const text = await response.text().catch(() => "");
+  let data: unknown = text;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    // Behold teksten som den er.
+  }
+
+  if (response.status >= 400) {
+    console.error(`[GitLab] Response:\n${typeof data === "string" ? data : JSON.stringify(data, null, 2)}`);
+  }
+
+  return { status: response.status, data };
+}

@@ -46,8 +46,8 @@ function SkillCard({ skill }: { skill: Skill }) {
           <dd>{skill.compatibility ?? "Ikke oppgitt"}</dd>
         </div>
         <div>
-          <dt>Forfatter</dt>
-          <dd>{skill.author ?? "Ikke oppgitt"}</dd>
+          <dt>Opprinnelig forfatter</dt>
+          <dd>{skill.originalAuthor ?? "Ikke oppgitt"}</dd>
         </div>
         <div>
           <dt>Sist oppdatert</dt>

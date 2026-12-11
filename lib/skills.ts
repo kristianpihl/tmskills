@@ -1,8 +1,10 @@
 import "server-only";
 
-import { parseDocument } from "yaml";
-import { getProject, gitlabProjectApiFetch } from "@/lib/gitlab";
-import type { Skill } from "@/types/skill";
+import { isScalar, parseDocument, type Document } from "yaml";
+import { getProject, gitlabProjectApiFetch, gitlabProjectApiPost } from "@/lib/gitlab";
+import type { Skill, SkillForEdit, SkillUpdate } from "@/types/skill";
+
+const FRONTMATTER_PATTERN = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 
 type RepositoryTreeEntry = {
   name: string;
@@ -92,9 +94,7 @@ async function listRepositoryTree(
 }
 
 function parseSkill(markdown: string, path: string): Skill {
-  const frontmatterMatch = markdown.match(
-    /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/
-  );
+  const frontmatterMatch = markdown.match(FRONTMATTER_PATTERN);
 
   if (!frontmatterMatch) {
     throw new Error(`Filen «${path}» mangler YAML-frontmatter.`);
@@ -170,38 +170,102 @@ async function getSkillAtPath(path: string, ref: string): Promise<Skill> {
   }
 
   const skill = parseSkill(markdown, path);
-  const skillFolder = path.slice(0, path.lastIndexOf("/"));
-  const lastChange = await getLastChange(skillFolder, ref);
+  const history = await getSkillHistory(skillFolderOf(path), ref);
 
-  return { ...skill, ...lastChange };
+  return {
+    ...skill,
+    ...history,
+    originalAuthor: skill.author ?? history.createdBy,
+  };
 }
 
-// Siste endring i skill-mappen (SKILL.md og eventuelle vedlegg), hentet fra commit-historikken.
+function skillFolderOf(path: string): string {
+  return path.slice(0, path.lastIndexOf("/"));
+}
+
+function readCommit(value: unknown): { date?: string; author?: string } {
+  if (typeof value !== "object" || value === null) return {};
+  const commit = value as Record<string, unknown>;
+  return {
+    date: typeof commit.committed_date === "string" ? commit.committed_date : undefined,
+    author: typeof commit.author_name === "string" ? commit.author_name : undefined,
+  };
+}
+
+// Historikken til skill-mappen (SKILL.md og eventuelle vedlegg). GitLab lister nyeste commit
+// først, så første element er siste endring og siste element er den som opprettet skillen.
 // Feiler oppslaget, vises skillen likevel, bare uten dato og navn.
-async function getLastChange(
+async function getSkillHistory(
   folderPath: string,
   ref: string
-): Promise<Pick<Skill, "updatedAt" | "updatedBy">> {
-  const query = new URLSearchParams({ ref_name: ref, path: folderPath, per_page: "1" });
-
+): Promise<Pick<Skill, "updatedAt" | "updatedBy" | "createdAt" | "createdBy">> {
   try {
-    const response = await gitlabProjectApiFetch(`/repository/commits?${query.toString()}`);
-    const data: unknown = await response.json();
-    if (!Array.isArray(data) || data.length === 0) return {};
+    let page = 1;
+    let newest: unknown;
+    let oldest: unknown;
 
-    const commit = data[0] as Record<string, unknown>;
+    for (let requests = 0; requests < 10; requests++) {
+      const query = new URLSearchParams({
+        ref_name: ref,
+        path: folderPath,
+        per_page: "100",
+        page: String(page),
+      });
+      const response = await gitlabProjectApiFetch(`/repository/commits?${query.toString()}`);
+      const data: unknown = await response.json();
+      if (!Array.isArray(data) || data.length === 0) break;
+
+      newest ??= data[0];
+      oldest = data[data.length - 1];
+
+      const nextPage = Number(response.headers.get("x-next-page"));
+      if (!Number.isInteger(nextPage) || nextPage <= page) break;
+      page = nextPage;
+    }
+
+    const last = readCommit(newest);
+    const first = readCommit(oldest);
     return {
-      updatedAt: typeof commit.committed_date === "string" ? commit.committed_date : undefined,
-      updatedBy: typeof commit.author_name === "string" ? commit.author_name : undefined,
+      updatedAt: last.date,
+      updatedBy: last.author,
+      createdAt: first.date,
+      createdBy: first.author,
     };
   } catch (error) {
     console.error(
-      `[GitLab] Fant ikke siste endring for «${folderPath}»: ${
+      `[GitLab] Fant ikke historikken for «${folderPath}»: ${
         error instanceof Error ? error.message : "Ukjent feil"
       }`
     );
     return {};
   }
+}
+
+// Leser SKILL.md med metadata, inkludert id-en til siste commit som endret filen.
+// Id-en brukes ved lagring slik at vi ikke overskriver endringer andre har gjort i mellomtiden.
+async function readSkillFile(
+  path: string,
+  ref: string
+): Promise<{ markdown: string; lastCommitId: string }> {
+  const response = await gitlabProjectApiFetch(
+    `/repository/files/${encodeURIComponent(path)}?ref=${encodeURIComponent(ref)}`
+  );
+
+  let data: Record<string, unknown>;
+  try {
+    data = (await response.json()) as Record<string, unknown>;
+  } catch {
+    throw new Error(`Kunne ikke lese ferdighetsfilen «${path}».`);
+  }
+
+  if (typeof data.content !== "string" || typeof data.last_commit_id !== "string") {
+    throw new Error(`GitLab sendte filen «${path}» i et ukjent format.`);
+  }
+
+  return {
+    markdown: Buffer.from(data.content, "base64").toString("utf8"),
+    lastCommitId: data.last_commit_id,
+  };
 }
 
 export async function getDepartments(): Promise<string[]> {
@@ -254,4 +318,129 @@ export async function getSkill(
   const ref = await getDefaultBranch();
 
   return getSkillAtPath(`skills/${departmentName}/${name}/SKILL.md`, ref);
+}
+
+export async function getSkillForEdit(
+  department: string,
+  skillName: string
+): Promise<SkillForEdit> {
+  const departmentName = validatePathSegment(department, "Avdelingen");
+  const name = validatePathSegment(skillName, "Ferdighetsnavnet");
+  const ref = await getDefaultBranch();
+  const path = `skills/${departmentName}/${name}/SKILL.md`;
+  const { markdown, lastCommitId } = await readSkillFile(path, ref);
+
+  return { skill: parseSkill(markdown, path), lastCommitId };
+}
+
+function setFrontmatterValue(document: Document, key: string, value: string) {
+  if (!value) {
+    document.delete(key);
+    return;
+  }
+
+  // Behold eksisterende stil (for eksempel blokktekst med «|») når feltet finnes fra før.
+  const node = document.get(key, true);
+  if (isScalar(node)) {
+    node.value = value;
+  } else {
+    document.set(key, value);
+  }
+}
+
+function gitlabMessage(data: unknown): string {
+  if (typeof data === "string") return data;
+  if (typeof data === "object" && data !== null) {
+    const record = data as Record<string, unknown>;
+    const message = record.message ?? record.error_description ?? record.error;
+    if (typeof message === "string") return message;
+  }
+  return "";
+}
+
+export async function updateSkill(
+  department: string,
+  skillName: string,
+  update: SkillUpdate,
+  user: { name: string; role: string }
+): Promise<{ changed: boolean }> {
+  const departmentName = validatePathSegment(department, "Avdelingen");
+  const name = validatePathSegment(skillName, "Ferdighetsnavnet");
+
+  const description = update.description.replace(/\r\n/g, "\n").trim();
+  const content = update.content.replace(/\r\n/g, "\n").trim();
+
+  if (!description) throw new Error("Beskrivelsen kan ikke være tom.");
+  if (description.length > 1024) {
+    throw new Error("Beskrivelsen kan være maks 1024 tegn.");
+  }
+  if (!content) throw new Error("Instruksjonene kan ikke være tomme.");
+  if (!update.lastCommitId) {
+    throw new Error("Mangler versjonsinformasjon. Åpne redigeringen på nytt.");
+  }
+
+  const ref = await getDefaultBranch();
+  const path = `skills/${departmentName}/${name}/SKILL.md`;
+  const current = await readSkillFile(path, ref);
+  const currentMarkdown = current.markdown.replace(/\r\n/g, "\n");
+
+  const frontmatterMatch = currentMarkdown.match(FRONTMATTER_PATTERN);
+  if (!frontmatterMatch) {
+    throw new Error(`Filen «${path}» mangler YAML-frontmatter.`);
+  }
+
+  const document = parseDocument(frontmatterMatch[1], { uniqueKeys: true });
+  if (document.errors.length > 0) {
+    throw new Error(`Filen «${path}» inneholder ugyldig YAML-frontmatter.`);
+  }
+
+  // Bare feltene i skjemaet endres. Andre felt (name, license, allowed-tools osv.) beholdes.
+  setFrontmatterValue(document, "description", description);
+  setFrontmatterValue(document, "version", update.version.trim());
+  setFrontmatterValue(document, "compatibility", update.compatibility.trim());
+
+  const frontmatter = document.toString({ lineWidth: 0 }).trimEnd();
+  const newMarkdown = `---\n${frontmatter}\n---\n\n${content}\n`;
+
+  if (newMarkdown === currentMarkdown) {
+    return { changed: false };
+  }
+
+  const result = await gitlabProjectApiPost("/repository/commits", {
+    branch: ref,
+    commit_message: `Oppdatert skill: ${name} (${user.name}, ${user.role})`,
+    author_name: user.name,
+    actions: [
+      {
+        action: "update",
+        file_path: path,
+        content: newMarkdown,
+        last_commit_id: update.lastCommitId,
+      },
+    ],
+  });
+
+  if (result.status === 201) {
+    return { changed: true };
+  }
+
+  const message = gitlabMessage(result.data);
+
+  if (result.status === 400 && /changed since/i.test(message)) {
+    throw new Error(
+      "Noen andre har lagret en ny versjon av skillen mens du redigerte. Kopier teksten din, åpne redigeringen på nytt og legg inn endringene dine der."
+    );
+  }
+
+  if (result.status === 401 || result.status === 403) {
+    throw new Error(
+      "GitLab tillot ikke lagringen. Tokenet må ha rettighet til å lage commits (Commit: Create og Code: Push)."
+    );
+  }
+
+  throw new Error(
+    message
+      ? `GitLab kunne ikke lagre endringen: ${message}`
+      : "GitLab kunne ikke lagre endringen. Prøv igjen senere."
+  );
 }

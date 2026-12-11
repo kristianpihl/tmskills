@@ -1071,3 +1071,255 @@ a {
     padding: 20px 18px;
   }
 }
+
+/* Markdown: tabeller, sjekklister, sitater og skillelinjer (remark-gfm) */
+.markdown-content table {
+  border-collapse: collapse;
+  display: block;
+  font-size: 13px;
+  margin: 1.2em 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.markdown-content th,
+.markdown-content td {
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.markdown-content th {
+  background: #f2f5f0;
+  font-weight: 650;
+}
+
+.markdown-content td {
+  color: #40524b;
+}
+
+.markdown-content ul.contains-task-list {
+  list-style: none;
+  padding-left: 0.4em;
+}
+
+.markdown-content .task-list-item input {
+  accent-color: var(--accent-dark);
+  margin-right: 8px;
+}
+
+.markdown-content blockquote {
+  border-left: 3px solid var(--accent);
+  color: var(--ink-muted);
+  margin: 1.2em 0;
+  padding: 2px 0 2px 16px;
+}
+
+.markdown-content hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 2em 0;
+}
+
+.markdown-content h1 {
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+/* Lagret-melding */
+.notice-success {
+  background: #eef7e3;
+  border: 1px solid #c9e3a8;
+  color: var(--accent-dark);
+  margin-bottom: 24px;
+  padding: 16px 20px;
+}
+
+/* Redigering */
+.skill-editor {
+  display: grid;
+  gap: 24px;
+}
+
+.skill-editor .notice {
+  padding: 16px 20px;
+}
+
+.editor-fields {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  display: grid;
+  gap: 20px 24px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 24px;
+}
+
+.editor-field {
+  display: grid;
+  gap: 6px;
+}
+
+.editor-field-wide {
+  grid-column: 1 / -1;
+}
+
+.editor-field label,
+.editor-content-bar label {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.editor-help {
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.editor-field input,
+.editor-field textarea,
+.editor-textarea {
+  background: #fbfcfa;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  padding: 10px 12px;
+  width: 100%;
+}
+
+.editor-field input:focus,
+.editor-field textarea:focus,
+.editor-textarea:focus {
+  border-color: var(--accent-dark);
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.editor-counter {
+  color: var(--ink-muted);
+  font-size: 11px;
+  justify-self: end;
+}
+
+.editor-content {
+  display: grid;
+  gap: 10px;
+}
+
+.editor-content-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.editor-modes {
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  display: inline-flex;
+  overflow: hidden;
+}
+
+.editor-mode {
+  background: #fff;
+  border: 0;
+  color: var(--accent-dark);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 14px;
+}
+
+.editor-mode + .editor-mode {
+  border-left: 1px solid var(--line);
+}
+
+.editor-mode.active {
+  background: var(--accent-dark);
+  color: #fff;
+}
+
+.editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.editor-tool {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--accent-dark);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+}
+
+.editor-tool:hover {
+  background: #f7faf4;
+  border-color: #9eaf9f;
+}
+
+.editor-panes {
+  display: grid;
+  gap: 16px;
+}
+
+.editor-panes-split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.editor-textarea {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 13px;
+  min-height: 560px;
+  resize: vertical;
+}
+
+.editor-preview {
+  max-height: 760px;
+  min-height: 560px;
+  overflow-y: auto;
+}
+
+.editor-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.editor-actions .primary-link {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.editor-actions .primary-link:disabled {
+  background: #9eaf9f;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.editor-status {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .editor-fields,
+  .editor-panes-split {
+    grid-template-columns: 1fr;
+  }
+}

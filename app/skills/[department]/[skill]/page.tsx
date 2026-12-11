@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Markdown from "react-markdown";
+import SkillMarkdown from "@/components/skill-markdown";
 import { getProject } from "@/lib/gitlab";
 import { getSkill } from "@/lib/skills";
 import { logout, requireUser } from "@/lib/auth";
@@ -7,11 +7,22 @@ import CopyLinkButton from "./copy-link-button";
 
 export const instant = false;
 
+function formatDate(value?: string) {
+  if (!value) return "Ikke oppgitt";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Ukjent";
+  return new Intl.DateTimeFormat("nb-NO", { dateStyle: "medium" }).format(date);
+}
+
 export default async function SkillDetailPage({
   params,
+  searchParams,
 }: PageProps<"/skills/[department]/[skill]">) {
   const user = await requireUser();
   const { department, skill } = await params;
+  const query = await searchParams;
+  const saved = query.lagret === "1";
+  const unchanged = query.uendret === "1";
   let detail;
   let project;
   let errorMessage: string | null = null;
@@ -71,9 +82,29 @@ export default async function SkillDetailPage({
         </section>
       ) : detail && project ? (
         <>
+          {(saved || unchanged) && (
+            <section className="notice notice-success" role="status">
+              <span className="notice-mark" aria-hidden="true">✓</span>
+              <div>
+                <h2>{saved ? "Endringene er lagret" : "Ingen endringer å lagre"}</h2>
+                <p>
+                  {saved
+                    ? "Skillen er oppdatert i Innersource."
+                    : "Innholdet var det samme som før, så ingenting ble endret i Innersource."}
+                </p>
+              </div>
+            </section>
+          )}
+
           <div className="skill-actions">
-            <a
+            <Link
               className="primary-link"
+              href={`/skills/${encodeURIComponent(department)}/${encodeURIComponent(skill)}/edit`}
+            >
+              Rediger <span aria-hidden="true">✎</span>
+            </Link>
+            <a
+              className="secondary-link"
               href={`/api/skills/${encodeURIComponent(department)}/${encodeURIComponent(skill)}/download`}
             >
               Last ned ZIP <span aria-hidden="true">↓</span>
@@ -104,14 +135,16 @@ export default async function SkillDetailPage({
               </dd>
             </div>
             <div>
+              <dt>Opprinnelig forfatter</dt>
+              <dd>{detail.originalAuthor ?? "Ikke oppgitt"}</dd>
+            </div>
+            <div>
+              <dt>Opprettet</dt>
+              <dd>{formatDate(detail.createdAt)}</dd>
+            </div>
+            <div>
               <dt>Sist oppdatert</dt>
-              <dd>
-                {detail.updatedAt
-                  ? new Intl.DateTimeFormat("nb-NO", { dateStyle: "medium" }).format(
-                      new Date(detail.updatedAt)
-                    )
-                  : "Ikke oppgitt"}
-              </dd>
+              <dd>{formatDate(detail.updatedAt)}</dd>
             </div>
             <div>
               <dt>Sist oppdatert av</dt>
@@ -119,7 +152,7 @@ export default async function SkillDetailPage({
             </div>
           </dl>
           <article className="markdown-content">
-            <Markdown>{detail.content}</Markdown>
+            <SkillMarkdown>{detail.content}</SkillMarkdown>
           </article>
         </>
       ) : null}

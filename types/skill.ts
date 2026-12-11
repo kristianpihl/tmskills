@@ -10,4 +10,21 @@ export type Skill = {
   path: string;
   updatedAt?: string;
   updatedBy?: string;
+  createdAt?: string;
+  createdBy?: string;
+  /** Forfatter fra frontmatter, ellers den som opprettet skillen i GitLab. */
+  originalAuthor?: string;
+};
+
+export type SkillForEdit = {
+  skill: Skill;
+  lastCommitId: string;
+};
+
+export type SkillUpdate = {
+  description: string;
+  version: string;
+  compatibility: string;
+  content: string;
+  lastCommitId: string;
 };
