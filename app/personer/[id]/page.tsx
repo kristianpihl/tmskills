@@ -1,9 +1,10 @@
 import Link from "next/link";
+import PersonAvatar from "@/components/person-avatar";
 import { notFound } from "next/navigation";
 import SiteHeader from "@/components/site-header";
 import SkillCard from "@/components/skill-card";
 import { departmentName, unitPath } from "@/config/organization";
-import { avatarColor, getPerson, initials } from "@/config/people";
+import { getPerson } from "@/config/people";
 import { requireUser } from "@/lib/auth";
 import { personKey } from "@/lib/owners";
 import { getSkillsByOwner } from "@/lib/skills";
@@ -52,9 +53,7 @@ export default async function PersonPage({ params }: PageProps<"/personer/[id]">
             </ol>
           </nav>
           <div className="person-hero">
-            <span className="avatar avatar-hero" style={{ background: avatarColor(person.id) }} aria-hidden="true">
-              {initials(person.name)}
-            </span>
+            <PersonAvatar person={person} size="hero" />
             <div>
               <p className="eyebrow">{isMe ? "MINE SKILLS" : "PERSONLIGE SKILLS"}</p>
               <h1>{person.name}</h1>

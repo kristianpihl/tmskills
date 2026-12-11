@@ -1,6 +1,6 @@
 import Link from "next/link";
+import PersonAvatar from "@/components/person-avatar";
 import { logout } from "@/lib/auth";
-import { avatarColor, initials } from "@/config/people";
 
 const LINKS = [
   { href: "/organisasjon", label: "Organisasjon" },
@@ -39,9 +39,7 @@ export default function SiteHeader({
         </nav>
         <div className="site-topbar-actions">
           <Link className="app-nav-mine" href="/mine-skills" title={`${user.name} / ${user.role}`}>
-            <span className="avatar avatar-small" style={{ background: avatarColor(user.id) }} aria-hidden="true">
-              {initials(user.name)}
-            </span>
+            <PersonAvatar person={user} size="small" />
             Mine skills
           </Link>
           <Link className="primary-link topbar-cta" href="/skills/new">

@@ -3636,3 +3636,14 @@ a {
 .home-shell .status-topbar + .eyebrow {
   margin-top: 22px;
 }
+
+.avatar-image {
+  background: #dfe7ec;
+  box-shadow: 0 0 0 1px rgba(24, 43, 40, 0.08);
+  object-fit: cover;
+}
+
+.avatar-large.avatar-image {
+  height: 84px;
+  width: 84px;
+}

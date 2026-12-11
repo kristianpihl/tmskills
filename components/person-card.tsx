@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { avatarColor, initials, type Person } from "@/config/people";
+import PersonAvatar from "@/components/person-avatar";
+import type { Person } from "@/config/people";
 
 export type PersonCardData = Person & {
   departmentName: string;
@@ -43,9 +44,7 @@ export default function PersonCard({ person, showDepartment = false }: { person:
             </p>
           )}
         </div>
-        <span className="avatar avatar-large" style={{ background: avatarColor(person.id) }} aria-hidden="true">
-          {initials(person.name)}
-        </span>
+        <PersonAvatar person={person} size="large" />
       </div>
       <div className="person-card-footer">
         <span className="person-count">
