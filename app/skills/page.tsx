@@ -1,9 +1,14 @@
 import Link from "next/link";
-import { getSkillsByDepartment, getDepartments } from "@/lib/skills";
+import { getDepartments, getSkillsByDepartment } from "@/lib/skills";
 import { logout, requireUser } from "@/lib/auth";
 import type { Skill } from "@/types/skill";
 
 export const instant = false;
+
+type DepartmentSkills = {
+  department: string;
+  skills: Skill[];
+};
 
 function formatUpdatedAt(value?: string) {
   if (!value) return "Ikke oppgitt";
@@ -14,58 +19,62 @@ function formatUpdatedAt(value?: string) {
   return new Intl.DateTimeFormat("nb-NO", { dateStyle: "medium" }).format(date);
 }
 
-function SkillList({ skills }: { skills: Skill[] }) {
+function getSkillHref(skill: Skill) {
+  const [, department, skillName] = skill.path.split("/");
+  return `/skills/${encodeURIComponent(department)}/${encodeURIComponent(skillName)}`;
+}
+
+function SkillCard({ skill }: { skill: Skill }) {
   return (
-    <ul className="skill-list">
-      {skills.map((skill) => (
-        <li className="skill-item" key={skill.path}>
-          <div className="skill-item-main">
-            <h3>{skill.name}</h3>
-            <p>{skill.description}</p>
-          </div>
-          <dl className="skill-metadata">
-            <div>
-              <dt>Forfatter</dt>
-              <dd>{skill.author}</dd>
-            </div>
-            <div>
-              <dt>Sist oppdatert</dt>
-              <dd>{formatUpdatedAt(skill.updatedAt)}</dd>
-            </div>
-            <div>
-              <dt>Sist oppdatert av</dt>
-              <dd>{skill.updatedBy ?? "Ikke oppgitt"}</dd>
-            </div>
-          </dl>
-        </li>
-      ))}
-    </ul>
+    <article className="catalog-skill">
+      <div className="catalog-skill-copy">
+        <h3>
+          <Link href={getSkillHref(skill)}>{skill.name}</Link>
+        </h3>
+        <p>{skill.description}</p>
+        <Link className="catalog-skill-link" href={getSkillHref(skill)}>
+          Les skill <span aria-hidden="true">→</span>
+        </Link>
+      </div>
+      <dl className="catalog-skill-details">
+        <div>
+          <dt>Versjon</dt>
+          <dd>{skill.version ?? "Ikke oppgitt"}</dd>
+        </div>
+        <div>
+          <dt>Kompatibilitet</dt>
+          <dd>{skill.compatibility ?? "Ikke oppgitt"}</dd>
+        </div>
+        <div>
+          <dt>Forfatter</dt>
+          <dd>{skill.author ?? "Ikke oppgitt"}</dd>
+        </div>
+        <div>
+          <dt>Sist oppdatert</dt>
+          <dd>{formatUpdatedAt(skill.updatedAt)}</dd>
+        </div>
+        <div>
+          <dt>Sist oppdatert av</dt>
+          <dd>{skill.updatedBy ?? "Ikke oppgitt"}</dd>
+        </div>
+      </dl>
+    </article>
   );
 }
 
 export default async function SkillsPage() {
   const user = await requireUser();
-  let mySkills: Skill[] = [];
-  let departmentSkills: Skill[] = [];
+  let departmentSkills: DepartmentSkills[] = [];
   let errorMessage: string | null = null;
 
   try {
     const departments = await getDepartments();
-    const departmentResults = await Promise.all(
+    departmentSkills = await Promise.all(
       departments.map(async (department) => ({
         department,
         skills: await getSkillsByDepartment(department),
       }))
     );
-
-    departmentSkills =
-      departmentResults.find((result) => result.department === user.role)?.skills ?? [];
-
-    const normalizedName = user.name.trim().toLocaleLowerCase("nb-NO");
-    mySkills = departmentResults
-      .flatMap((result) => result.skills)
-      .filter((skill) => skill.author.trim().toLocaleLowerCase("nb-NO") === normalizedName)
-      .sort((left, right) => left.name.localeCompare(right.name, "nb"));
   } catch (error) {
     errorMessage =
       error instanceof Error
@@ -88,51 +97,48 @@ export default async function SkillsPage() {
           </div>
         </div>
         <p className="eyebrow">TM SKILLS / KUNNSKAP</p>
-        <h1>Skills</h1>
-        <p className="page-intro">Ferdigheter og arbeidsmåter fra GitLab.</p>
+        <h1>Skill-katalog</h1>
+        <p className="page-intro">Skills fra alle avdelinger, hentet direkte fra GitLab.</p>
       </header>
 
       {errorMessage ? (
         <section className="notice notice-error" role="alert">
           <span className="notice-mark" aria-hidden="true">!</span>
           <div>
-            <h2>Kunne ikke hente skills</h2>
+            <h2>Kunne ikke hente katalogen</h2>
             <p>{errorMessage}</p>
           </div>
         </section>
+      ) : departmentSkills.length === 0 ? (
+        <p className="skills-empty">Ingen avdelinger eller skills er publisert ennå.</p>
       ) : (
-        <div className="skill-sections">
-          <section className="skills-section" aria-labelledby="my-skills-title">
-            <div className="skills-section-heading">
-              <div>
-                <p className="eyebrow">DINE BIDRAG</p>
-                <h2 id="my-skills-title">Mine skills</h2>
-              </div>
-              <span className="skills-count">{mySkills.length}</span>
-            </div>
-            {mySkills.length > 0 ? (
-              <SkillList skills={mySkills} />
-            ) : (
-              <p className="skills-empty">Du har ikke publisert noen skills ennå.</p>
-            )}
-          </section>
-
-          <section className="skills-section" aria-labelledby="department-skills-title">
-            <div className="skills-section-heading">
-              <div>
-                <p className="eyebrow">{user.role.toLocaleUpperCase("nb-NO")}</p>
-                <h2 id="department-skills-title">Skills i min avdeling</h2>
-              </div>
-              <span className="skills-count">{departmentSkills.length}</span>
-            </div>
-            {departmentSkills.length > 0 ? (
-              <SkillList skills={departmentSkills} />
-            ) : (
-              <p className="skills-empty">
-                Det er ingen skills publisert i avdelingen ennå.
-              </p>
-            )}
-          </section>
+        <div className="catalog-departments">
+          {departmentSkills.map(({ department, skills }) => (
+            <section
+              className="catalog-department"
+              key={department}
+              aria-labelledby={`department-${department}`}
+            >
+              <header className="catalog-department-heading">
+                <div>
+                  <p className="eyebrow">AVDELING</p>
+                  <h2 id={`department-${department}`}>{department}</h2>
+                </div>
+                <span className="skills-count">{skills.length}</span>
+              </header>
+              {skills.length > 0 ? (
+                <div className="catalog-skill-list">
+                  {skills.map((skill) => (
+                    <SkillCard key={skill.path} skill={skill} />
+                  ))}
+                </div>
+              ) : (
+                <p className="skills-empty">
+                  Denne avdelingen har ingen publiserte skills ennå.
+                </p>
+              )}
+            </section>
+          ))}
         </div>
       )}
     </main>

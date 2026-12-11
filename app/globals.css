@@ -585,6 +585,217 @@ a {
   padding: 20px;
 }
 
+.catalog-departments {
+  display: grid;
+  gap: 42px;
+}
+
+.catalog-department {
+  border-top: 1px solid var(--line);
+  padding-top: 23px;
+}
+
+.catalog-department-heading {
+  align-items: end;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.catalog-department-heading .eyebrow {
+  margin-bottom: 8px;
+}
+
+.catalog-department-heading h2 {
+  font-size: 24px;
+  font-weight: 620;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.catalog-skill-list {
+  display: grid;
+  gap: 1px;
+}
+
+.catalog-skill {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  display: grid;
+  gap: 28px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  padding: 22px 24px;
+}
+
+.catalog-skill-copy h3 {
+  font-size: 17px;
+  font-weight: 650;
+  margin: 0 0 9px;
+}
+
+.catalog-skill-copy h3 a {
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+}
+
+.catalog-skill-copy h3 a:hover {
+  color: var(--accent-dark);
+  text-decoration-color: currentColor;
+}
+
+.catalog-skill-copy > p {
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+  max-width: 580px;
+}
+
+.catalog-skill-link {
+  color: var(--accent-dark);
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 650;
+  gap: 10px;
+  margin-top: 16px;
+  text-decoration: none;
+}
+
+.catalog-skill-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.catalog-skill-details,
+.skill-detail-metadata {
+  display: grid;
+  gap: 15px 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+.catalog-skill-details dt,
+.skill-detail-metadata dt {
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 1.45;
+  margin-bottom: 5px;
+}
+
+.catalog-skill-details dd,
+.skill-detail-metadata dd {
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.5;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.skill-detail-metadata {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 28px;
+  padding: 20px 24px;
+}
+
+.skill-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.secondary-link {
+  align-items: center;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--accent-dark);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 12px;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 16px;
+  text-decoration: none;
+}
+
+.secondary-link:hover {
+  background: #f7faf4;
+  border-color: #9eaf9f;
+}
+
+.copy-link-control {
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.copy-link-control > span {
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.markdown-content {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  padding: 28px;
+}
+
+.markdown-content > :first-child {
+  margin-top: 0;
+}
+
+.markdown-content > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-content h2,
+.markdown-content h3 {
+  line-height: 1.3;
+  margin-top: 1.8em;
+}
+
+.markdown-content p,
+.markdown-content li {
+  color: #40524b;
+  font-size: 14px;
+}
+
+.markdown-content pre {
+  background: #f2f5f0;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  overflow-x: auto;
+  padding: 16px;
+}
+
+.markdown-content code {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 0.9em;
+}
+
+.markdown-content :not(pre) > code {
+  background: #edf2e8;
+  padding: 2px 4px;
+}
+
+.markdown-content a {
+  color: var(--accent-dark);
+  text-underline-offset: 3px;
+}
+
 .login-page {
   margin: 0 auto;
   max-width: 1280px;
@@ -825,6 +1036,11 @@ a {
     gap: 18px;
     grid-template-columns: 1fr;
   }
+
+  .catalog-skill {
+    gap: 20px;
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 520px) {
@@ -835,5 +1051,23 @@ a {
 
   .skills-section-heading h2 {
     font-size: 20px;
+  }
+
+  .catalog-skill {
+    padding: 18px;
+  }
+
+  .catalog-skill-details {
+    gap: 14px 10px;
+  }
+
+  .skill-detail-metadata {
+    gap: 14px 10px;
+    grid-template-columns: 1fr 1fr;
+    padding: 18px;
+  }
+
+  .markdown-content {
+    padding: 20px 18px;
   }
 }

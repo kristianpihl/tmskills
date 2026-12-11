@@ -122,12 +122,36 @@ function parseSkill(markdown: string, path: string): Skill {
     }
     return value.trim();
   };
+  const optionalText = (key: string): string | undefined => {
+    const value = metadata[key];
+    if (typeof value === "string" || typeof value === "number") {
+      return String(value).trim() || undefined;
+    }
+    if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
+      return value.join(", ").trim() || undefined;
+    }
+    return undefined;
+  };
+  const optionalList = (key: string): string[] | undefined => {
+    const value = metadata[key];
+    if (typeof value === "string") {
+      return value.trim() ? [value.trim()] : undefined;
+    }
+    if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
+      const values = value.map((item) => item.trim()).filter(Boolean);
+      return values.length > 0 ? values : undefined;
+    }
+    return undefined;
+  };
 
   return {
     name: requiredText("name"),
+    version: optionalText("version"),
     description: requiredText("description"),
-    author: requiredText("author"),
-    department: requiredText("department"),
+    compatibility: optionalText("compatibility"),
+    allowedTools: optionalList("allowed-tools"),
+    author: optionalText("author"),
+    department: optionalText("department") ?? path.split("/")[1],
     content: markdown.slice(frontmatterMatch[0].length).replace(/^\r?\n/, ""),
     path,
   };
@@ -150,7 +174,18 @@ async function getSkillAtPath(path: string, ref: string): Promise<Skill> {
 
 export async function getDepartments(): Promise<string[]> {
   const ref = await getDefaultBranch();
-  const entries = await listRepositoryTree("skills", ref);
+  let entries: RepositoryTreeEntry[];
+  try {
+    entries = await listRepositoryTree("skills", ref);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "Fant ikke den forespurte ressursen i GitLab."
+    ) {
+      return [];
+    }
+    throw error;
+  }
 
   return entries
     .filter((entry) => entry.type === "tree")

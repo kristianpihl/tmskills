@@ -1,7 +1,10 @@
 export type Skill = {
   name: string;
+  version?: string;
   description: string;
-  author: string;
+  compatibility?: string;
+  allowedTools?: string[];
+  author?: string;
   department: string;
   content: string;
   path: string;
