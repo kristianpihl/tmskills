@@ -103,6 +103,20 @@ export default async function SkillDetailPage({
                   : "Ikke oppgitt"}
               </dd>
             </div>
+            <div>
+              <dt>Sist oppdatert</dt>
+              <dd>
+                {detail.updatedAt
+                  ? new Intl.DateTimeFormat("nb-NO", { dateStyle: "medium" }).format(
+                      new Date(detail.updatedAt)
+                    )
+                  : "Ikke oppgitt"}
+              </dd>
+            </div>
+            <div>
+              <dt>Sist oppdatert av</dt>
+              <dd>{detail.updatedBy ?? "Ikke oppgitt"}</dd>
+            </div>
           </dl>
           <article className="markdown-content">
             <Markdown>{detail.content}</Markdown>

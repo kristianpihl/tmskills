@@ -169,7 +169,39 @@ async function getSkillAtPath(path: string, ref: string): Promise<Skill> {
     throw new Error(`Kunne ikke lese ferdighetsfilen «${path}».`);
   }
 
-  return parseSkill(markdown, path);
+  const skill = parseSkill(markdown, path);
+  const skillFolder = path.slice(0, path.lastIndexOf("/"));
+  const lastChange = await getLastChange(skillFolder, ref);
+
+  return { ...skill, ...lastChange };
+}
+
+// Siste endring i skill-mappen (SKILL.md og eventuelle vedlegg), hentet fra commit-historikken.
+// Feiler oppslaget, vises skillen likevel, bare uten dato og navn.
+async function getLastChange(
+  folderPath: string,
+  ref: string
+): Promise<Pick<Skill, "updatedAt" | "updatedBy">> {
+  const query = new URLSearchParams({ ref_name: ref, path: folderPath, per_page: "1" });
+
+  try {
+    const response = await gitlabProjectApiFetch(`/repository/commits?${query.toString()}`);
+    const data: unknown = await response.json();
+    if (!Array.isArray(data) || data.length === 0) return {};
+
+    const commit = data[0] as Record<string, unknown>;
+    return {
+      updatedAt: typeof commit.committed_date === "string" ? commit.committed_date : undefined,
+      updatedBy: typeof commit.author_name === "string" ? commit.author_name : undefined,
+    };
+  } catch (error) {
+    console.error(
+      `[GitLab] Fant ikke siste endring for «${folderPath}»: ${
+        error instanceof Error ? error.message : "Ukjent feil"
+      }`
+    );
+    return {};
+  }
 }
 
 export async function getDepartments(): Promise<string[]> {
