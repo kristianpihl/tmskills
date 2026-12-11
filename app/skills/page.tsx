@@ -62,8 +62,10 @@ function SkillCard({ skill }: { skill: Skill }) {
   );
 }
 
-export default async function SkillsPage() {
+export default async function SkillsPage({ searchParams }: PageProps<"/skills">) {
   const user = await requireUser();
+  const query = await searchParams;
+  const deletedSkill = typeof query.slettet === "string" ? query.slettet : null;
   let departmentSkills: DepartmentSkills[] = [];
   let errorMessage: string | null = null;
 
@@ -105,6 +107,16 @@ export default async function SkillsPage() {
           </Link>
         </div>
       </header>
+
+      {deletedSkill && (
+        <section className="notice notice-success" role="status">
+          <span className="notice-mark" aria-hidden="true">✓</span>
+          <div>
+            <h2>Skillen «{deletedSkill}» er slettet</h2>
+            <p>Den er fjernet fra Innersource. Ved behov kan den hentes tilbake fra historikken i GitLab.</p>
+          </div>
+        </section>
+      )}
 
       {errorMessage ? (
         <section className="notice notice-error" role="alert">

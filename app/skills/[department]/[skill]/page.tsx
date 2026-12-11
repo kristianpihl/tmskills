@@ -120,6 +120,12 @@ export default async function SkillDetailPage({
                 Åpne i Innersource <span aria-hidden="true">↗</span>
               </a>
             )}
+            <Link
+              className="danger-link"
+              href={`/skills/${encodeURIComponent(department)}/${encodeURIComponent(skill)}/delete`}
+            >
+              Slett
+            </Link>
           </div>
 
           <dl className="skill-detail-metadata">

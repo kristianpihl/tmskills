@@ -526,3 +526,93 @@ export async function createSkill(
     message ? `GitLab kunne ikke opprette skillen: ${message}` : "GitLab kunne ikke opprette skillen. Prøv igjen senere."
   );
 }
+
+export type SkillForDelete = {
+  skill: Skill;
+  files: string[];
+  lastCommitId: string;
+};
+
+async function listSkillFiles(folder: string, ref: string): Promise<string[]> {
+  const entries = await listRepositoryTree(folder, ref, true);
+  return entries
+    .filter((entry) => entry.type === "blob")
+    .map((entry) => entry.path)
+    .sort((left, right) => left.localeCompare(right, "nb"));
+}
+
+/** Alt som trengs for å vise hva som blir slettet: skillen, alle filene i mappen og versjonen. */
+export async function getSkillForDelete(department: string, skillName: string): Promise<SkillForDelete> {
+  const departmentName = validatePathSegment(department, "Avdelingen");
+  const name = validatePathSegment(skillName, "Ferdighetsnavnet");
+  const ref = await getDefaultBranch();
+  const path = `skills/${departmentName}/${name}/SKILL.md`;
+
+  const [skill, file, files] = await Promise.all([
+    getSkillAtPath(path, ref),
+    readSkillFile(path, ref),
+    listSkillFiles(skillFolderOf(path), ref),
+  ]);
+
+  return { skill, files, lastCommitId: file.lastCommitId };
+}
+
+export async function deleteSkill(
+  department: string,
+  skillName: string,
+  confirmation: { typedName: string; understood: boolean; lastCommitId: string },
+  user: { name: string; role: string }
+): Promise<void> {
+  const departmentName = validatePathSegment(department, "Avdelingen");
+  const name = validatePathSegment(skillName, "Ferdighetsnavnet");
+
+  // Sperrene sjekkes også på serveren, så de ikke kan omgås i nettleseren.
+  if (!confirmation.understood) {
+    throw new Error("Du må bekrefte at du forstår at skillen blir fjernet for alle.");
+  }
+  if (confirmation.typedName.trim() !== name) {
+    throw new Error(`Navnet du skrev stemmer ikke. Skriv «${name}» nøyaktig for å slette.`);
+  }
+  if (!confirmation.lastCommitId) {
+    throw new Error("Mangler versjonsinformasjon. Åpne slettesiden på nytt.");
+  }
+
+  const ref = await getDefaultBranch();
+  const path = `skills/${departmentName}/${name}/SKILL.md`;
+  const current = await readSkillFile(path, ref);
+
+  if (current.lastCommitId !== confirmation.lastCommitId) {
+    throw new Error(
+      "Skillen er endret siden du åpnet slettesiden. Se gjennom den nye versjonen før du eventuelt sletter."
+    );
+  }
+
+  const files = await listSkillFiles(skillFolderOf(path), ref);
+  if (!files.includes(path)) throw new Error("Fant ikke skillen i Innersource.");
+
+  const result = await gitlabProjectApiPost("/repository/commits", {
+    branch: ref,
+    commit_message: `Slettet skill: ${name} (${user.name}, ${user.role})`,
+    author_name: user.name,
+    actions: files.map((filePath) =>
+      filePath === path
+        ? { action: "delete", file_path: filePath, last_commit_id: confirmation.lastCommitId }
+        : { action: "delete", file_path: filePath }
+    ),
+  });
+
+  if (result.status === 201) return;
+
+  const message = gitlabMessage(result.data);
+  if (result.status === 400 && /changed since/i.test(message)) {
+    throw new Error("Noen har endret skillen akkurat nå. Åpne slettesiden på nytt og se over endringen.");
+  }
+  if (result.status === 401 || result.status === 403) {
+    throw new Error(
+      "GitLab tillot ikke slettingen. Tokenet må ha rettighet til å lage commits (Commit: Create og Code: Push)."
+    );
+  }
+  throw new Error(
+    message ? `GitLab kunne ikke slette skillen: ${message}` : "GitLab kunne ikke slette skillen. Prøv igjen senere."
+  );
+}
